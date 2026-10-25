@@ -4,6 +4,12 @@ import '../data/thread_repository.dart';
 import '../models/thread_post.dart';
 import '../models/user_profile.dart';
 import '../routes/app_routes.dart';
+import '../viewmodels/notification_view_model.dart';
+import '../viewmodels/profile_view_model.dart';
+import '../models/account_profile.dart';
+import 'edit_profile_screen.dart';
+import 'my_reports_screen.dart';
+import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bottom_nav.dart';
 
@@ -25,6 +31,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   int _selectedTab = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    // Samakan data profil dengan akun yang sedang login (hanya sekali).
+    context.read<ProfileViewModel>().seedFrom(widget.currentUser.name);
+  }
+
+  // Utas lama tersimpan dengan nama akun sebagai authorName, jadi filter
+  // tetap memakai nama akun login, bukan nama hasil edit.
   List<ThreadPost> get _myThreads => _repository.threads
       .where(
         (thread) =>
@@ -50,7 +65,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
       return;
     }
-    _showMessage('Halaman ini belum tersedia.');
+    Navigator.pushNamed(context, AppRoutes.notification);
+  }
+
+  Future<void> _openEditProfile() async {
+    final vm = context.read<ProfileViewModel>();
+    final updated = await Navigator.push<AccountProfile>(
+      context,
+      MaterialPageRoute<AccountProfile>(
+        builder: (_) => EditProfileScreen(initial: vm.profile),
+      ),
+    );
+    if (updated == null || !mounted) return;
+    vm.saveProfile(updated);
+    _showMessage('Profil berhasil diperbarui.');
   }
 
   Future<void> _openCreateForm() async {
@@ -66,6 +94,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // watch: layar digambar ulang setiap kali ProfileViewModel berubah.
+    final account = context.watch<ProfileViewModel>().profile;
     final myThreads = _myThreads;
     final displayedThreads = _selectedTab == 0 ? myThreads : _likedThreads;
     return Scaffold(
@@ -84,6 +114,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
             tooltip: 'Bagikan profil',
             onPressed: () => _showMessage('Tautan profil berhasil disalin.'),
             icon: const Icon(Icons.ios_share_outlined, size: 20),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 32, height: 40),
+          ),
+          IconButton(
+            tooltip: 'Laporan Saya',
+            onPressed: () => Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const MyReportsScreen()),
+            ),
+            icon: const Icon(Icons.flag_outlined, size: 20),
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(width: 32, height: 40),
@@ -109,7 +150,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
           children: [
-            _buildIdentity(),
+            _buildIdentity(account),
+            _buildBioAndLink(account),
             const SizedBox(height: 8),
             _buildStats(myThreads),
             const SizedBox(height: 12),
@@ -126,16 +168,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       bottomNavigationBar: AppBottomNav(
         currentIndex: 3,
-        unreadCount: 3,
+        unreadCount: context.watch<NotificationViewModel>().unreadCount,
         onTap: _onNavTap,
         onCreate: _openCreateForm,
       ),
     );
   }
 
-  Widget _buildIdentity() {
-    return SizedBox(
-      height: 80,
+  Widget _buildIdentity(AccountProfile account) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 80),
       child: Row(
         children: [
           Container(
@@ -156,7 +198,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 color: AppColors.avatarBg,
                 child: Center(
                   child: Text(
-                    widget.currentUser.initials,
+                    UserProfile.initialsOf(account.fullName),
                     style: const TextStyle(
                       color: _profileGreen,
                       fontSize: 24,
@@ -178,10 +220,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     Flexible(
                       child: Text(
-                        widget.currentUser.name,
+                        account.fullName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: _profileText,
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
@@ -190,6 +232,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ],
                 ),
+                if (account.username.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '@${account.username}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: _profileMuted, fontSize: 12),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 Row(
                   children: [
@@ -204,7 +255,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         widget.currentUser.badge,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: _profileMuted, fontSize: 12),
+                        style: const TextStyle(
+                          color: _profileMuted,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ],
@@ -212,6 +266,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBioAndLink(AccountProfile account) {
+    final hasBio = account.bio.trim().isNotEmpty;
+    final hasLink = account.linkedinUrl.trim().isNotEmpty;
+    if (!hasBio && !hasLink) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasBio)
+            Text(
+              account.bio,
+              style: const TextStyle(
+                color: _profileMuted,
+                fontSize: 13,
+                height: 1.5,
+              ),
+            ),
+          if (hasBio && hasLink) const SizedBox(height: 8),
+          if (hasLink)
+            Row(
+              children: [
+                const Icon(Icons.link, size: 14, color: _profileGreen),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    account.linkedinUrl,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: _profileGreen,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );
@@ -266,7 +364,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return SizedBox(
       height: 40,
       child: OutlinedButton.icon(
-        onPressed: () => _showMessage('Edit profil belum tersedia.'),
+        onPressed: _openEditProfile,
         icon: const Icon(Icons.edit_outlined, size: 14),
         label: const Text(
           'Edit Profil',

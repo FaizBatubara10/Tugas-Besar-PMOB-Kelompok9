@@ -1,25 +1,29 @@
 // lib/widgets/community/report_chips.dart
 import 'package:flutter/material.dart';
 import 'package:unand_space/models/report.dart';
+import 'package:unand_space/models/report_reason.dart';
+import 'package:unand_space/models/report_target.dart';
 import 'package:unand_space/theme/app_colors.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 
 Color _reasonFg(ReportReason r) => switch (r) {
   ReportReason.spam => const Color(0xFFD6336C),
-  ReportReason.hoax => const Color(0xFFB45F06),
+  ReportReason.hoaks => const Color(0xFFB45F06),
   ReportReason.sara => const Color(0xFF9A3412),
-  ReportReason.harassment => const Color(0xFF7E3FBF),
-  ReportReason.urgent => AppColors.error,
-  ReportReason.other => AppColors.textSecondary,
+  ReportReason.pelecehan => const Color(0xFF7E3FBF),
+  ReportReason.kodeEtik => AppColors.error,
+  ReportReason.hakCipta => const Color(0xFF0B4A99),
+  ReportReason.lainnya => AppColors.textSecondary,
 };
 
 Color _reasonBg(ReportReason r) => switch (r) {
   ReportReason.spam => const Color(0xFFFFE9F0),
-  ReportReason.hoax => const Color(0xFFFFF4E0),
+  ReportReason.hoaks => const Color(0xFFFFF4E0),
   ReportReason.sara => const Color(0xFFFFEDD5),
-  ReportReason.harassment => const Color(0xFFF3E8FF),
-  ReportReason.urgent => AppColors.errorSurface,
-  ReportReason.other => const Color(0xFFEEF1F6),
+  ReportReason.pelecehan => const Color(0xFFF3E8FF),
+  ReportReason.kodeEtik => AppColors.errorSurface,
+  ReportReason.hakCipta => const Color(0xFFDCEBFF),
+  ReportReason.lainnya => const Color(0xFFEEF1F6),
 };
 
 class _Pill extends StatelessWidget {
@@ -85,7 +89,7 @@ class ReasonChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _Pill(
-      label: reason.label,
+      label: reason.shortLabel,
       fg: _reasonFg(reason),
       bg: _reasonBg(reason),
       dot: true,
@@ -101,21 +105,21 @@ class ReportStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (fg, bg) = switch (status) {
-      ReportStatus.pending => (AppColors.primary, const Color(0xFFE6F7EC)),
-      ReportStatus.rejected => (
+      ReportStatus.menunggu => (AppColors.primary, const Color(0xFFE6F7EC)),
+      ReportStatus.ditolak => (
         AppColors.textSecondary,
         const Color(0xFFEEF1F6),
       ),
-      ReportStatus.deleted => (AppColors.error, AppColors.errorSurface),
+      ReportStatus.diproses => (AppColors.error, AppColors.errorSurface),
     };
-    return _Pill(label: status.label, fg: fg, bg: bg, dot: true);
+    return _Pill(label: status.moderatorLabel, fg: fg, bg: bg, dot: true);
   }
 }
 
 class ContentTypeChip extends StatelessWidget {
   const ContentTypeChip({super.key, required this.type});
 
-  final ReportContentType type;
+  final ReportTargetType type;
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +127,7 @@ class ContentTypeChip extends StatelessWidget {
       label: type.label,
       fg: AppColors.textPrimary,
       bg: const Color(0xFFEEF1F6),
-      icon: type == ReportContentType.thread
+      icon: type == ReportTargetType.thread
           ? Icons.article_outlined
           : Icons.chat_bubble_outline,
     );

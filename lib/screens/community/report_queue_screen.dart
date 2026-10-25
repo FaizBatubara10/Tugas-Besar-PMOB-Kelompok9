@@ -113,7 +113,7 @@ class _QueueView extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Text(
-                                  p.filter == ReportStatus.pending
+                                  p.filter == ReportStatus.menunggu
                                       ? 'Menampilkan ${items.length} laporan aktif'
                                       : 'Menampilkan ${items.length} laporan',
                                   style: AppTextStyles.helper,
@@ -199,8 +199,8 @@ class _FilterBar extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(right: AppSpacing.sm),
                 child: _FilterChip(
-                  label: s.label,
-                  count: s == ReportStatus.pending ? p.countOf(s) : null,
+                  label: s.moderatorLabel,
+                  count: s == ReportStatus.menunggu ? p.countOf(s) : null,
                   selected: p.filter == s,
                   onTap: () => p.setFilter(s),
                 ),
@@ -301,11 +301,11 @@ class _ReportCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    ContentTypeChip(type: report.contentType),
+                    ContentTypeChip(type: report.targetType),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
-                        '• Laporan ${report.code}',
+                        '• Laporan ${report.displayCode}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.helper,
@@ -319,7 +319,7 @@ class _ReportCard extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Text(
-                  '“${report.contentText}”',
+                  '“${report.targetExcerpt}”',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.input.copyWith(
@@ -402,7 +402,7 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isPending = status == ReportStatus.pending;
+    final isPending = status == ReportStatus.menunggu;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
@@ -427,7 +427,7 @@ class _EmptyState extends StatelessWidget {
             Text(
               isPending
                   ? 'Tidak ada laporan menunggu'
-                  : 'Belum ada laporan ${status.label.toLowerCase()}',
+                  : 'Belum ada laporan ${status.moderatorLabel.toLowerCase()}',
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,

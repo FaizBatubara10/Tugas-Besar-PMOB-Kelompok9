@@ -5,6 +5,7 @@ import '../models/attachments.dart';
 import '../models/thread_comment.dart';
 import '../models/thread_post.dart';
 import '../models/user_profile.dart';
+import 'hidden_content_view_model.dart';
 
 enum CommentSort { newest, top }
 
@@ -15,14 +16,20 @@ class ThreadDetailViewModel extends ChangeNotifier {
     ThreadPost? thread,
     this.currentUser,
     ThreadRepository? repository,
-  }) : _repository = repository ?? ThreadRepository.instance {
+    HiddenContentViewModel? hiddenContent,
+  }) : _repository = repository ?? ThreadRepository.instance,
+       _hiddenContent = hiddenContent {
     _thread = thread;
+    // Daftar komentar diperbarui otomatis saat ada komentar yang disembunyikan
+    // atau ditampilkan kembali.
+    _hiddenContent?.addListener(_onHiddenChanged);
   }
 
   bool isFollowed;
   final VoidCallback onToggleFollow;
   final UserProfile? currentUser;
   final ThreadRepository _repository;
+  final HiddenContentViewModel? _hiddenContent;
   ThreadPost? _thread;
   List<ThreadComment> _comments = [];
   CommentSort _commentSort = CommentSort.newest;
@@ -38,11 +45,14 @@ class ThreadDetailViewModel extends ChangeNotifier {
       currentUser != null && _thread?.authorName == currentUser!.name;
 
   List<ThreadComment> get comments {
+    // Komentar yang disembunyikan tidak ditampilkan, termasuk balasannya
+    // (balasan hanya dijangkau lewat komentar induknya).
     final available = _comments
         .where(
           (comment) =>
-              !comment.isDeleted ||
-              _comments.any((child) => child.parentId == comment.id),
+              !_isHidden(comment) &&
+              (!comment.isDeleted ||
+                  _comments.any((child) => child.parentId == comment.id)),
         )
         .toList();
     int compare(ThreadComment first, ThreadComment second) {
@@ -79,8 +89,10 @@ class ThreadDetailViewModel extends ChangeNotifier {
   List<ThreadComment> repliesFor(ThreadComment comment) =>
       List.unmodifiable(comments.where((item) => item.parentId == comment.id));
 
-  int get commentCount =>
-      _comments.where((comment) => !comment.isDeleted).length;
+  int get commentCount => comments.where((comment) => !comment.isDeleted).length;
+
+  bool _isHidden(ThreadComment comment) =>
+      _hiddenContent?.isCommentHidden(comment.threadId, comment.id) ?? false;
 
   void toggleFollow() {
     isFollowed = !isFollowed;
@@ -246,6 +258,8 @@ class ThreadDetailViewModel extends ChangeNotifier {
     }
   }
 
+  void _onHiddenChanged() => _notifyListeners();
+
   void _notifyListeners() {
     if (!_disposed) notifyListeners();
   }
@@ -253,6 +267,7 @@ class ThreadDetailViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _hiddenContent?.removeListener(_onHiddenChanged);
     super.dispose();
   }
 }

@@ -1,0 +1,14 @@
+﻿5a4215e | FaizBatubara10 | 2026-10-23 | feat: integrate branches - add item, detail, catatan form, not found screens; fix ThreadPost model and package imports
+b2b988c | FaizBatubara10 | 2026-10-23 | chore: update generated plugin files and model tweaks
+48e93d3 | FaizBatubara10 | 2026-10-23 | Merge pull request #1 from deaarlia/progress1-syifa
+b7768d8 | FaizBatubara10 | 2026-10-22 | Merge branch 'main' into progress1-syifa
+e93f8a2 | SyifaKN | 2026-10-18 | Penambahan fitur 10 dan 11
+6cb9f2c | Dea Arlia | 2026-10-18 | merging module 2 and module 3
+7048bc7 | Dea Arlia | 2026-10-18 | aligning android config
+ccee3f8 | Dea Arlia | 2026-10-18 | adding profile screen
+167d5ef | Dea Arlia | 2026-10-18 | feat: create thread, home, upvote downvote, search, comment, etc
+60c43f3 | SyifaKN | 2026-10-18 | progress1-syifa
+b32f8c3 | Dea Arlia | 2026-10-15 | build a workflow assignment
+7cec230 | Dea Arlia | 2026-09-30 | feat: latihan modul 2
+b2fb155 | Dea Arlia | 2026-09-30 | initial page (praktikum 1)
+a54e54c | Dea Arlia | 2026-09-21 | project setup

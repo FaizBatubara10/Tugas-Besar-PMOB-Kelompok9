@@ -49,7 +49,7 @@ class ReportDetailScreen extends StatelessWidget {
     final navigator = Navigator.of(context);
     final confirmed = await DeleteContentDialog.show(
       context,
-      contentLabel: r.contentType.label,
+      contentLabel: r.targetType.label,
     );
     if (!confirmed || !context.mounted) return;
     final ok = await p.deleteContent(reportId);
@@ -58,7 +58,7 @@ class ReportDetailScreen extends StatelessWidget {
       await FeedbackDialog.success(
         context,
         title: 'Konten dihapus',
-        message: '${r.contentType.label} yang dilaporkan berhasil dihapus.',
+        message: '${r.targetType.label} yang dilaporkan berhasil dihapus.',
       );
       if (!context.mounted) return;
       navigator.pop();
@@ -109,7 +109,7 @@ class ReportDetailScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
                 ),
                 child: Text(
-                  r.code,
+                  r.displayCode,
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -215,7 +215,7 @@ class _ContentCard extends StatelessWidget {
                 style: AppTextStyles.sectionCaps,
               ),
               const Spacer(),
-              ContentTypeChip(type: report.contentType),
+              ContentTypeChip(type: report.targetType),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -225,7 +225,7 @@ class _ContentCard extends StatelessWidget {
                 backgroundColor: AppColors.chip,
                 foregroundColor: AppColors.primary,
                 child: Text(
-                  initialsOf(report.contentAuthor),
+                  initialsOf(report.targetAuthorName),
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
@@ -234,9 +234,11 @@ class _ContentCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(report.contentAuthor, style: AppTextStyles.fieldLabel),
+                    Text(report.targetAuthorName, style: AppTextStyles.fieldLabel),
                     Text(
-                      'Diposting ${timeAgo(report.contentPostedAt)}',
+                      report.targetPostedAt == null
+                          ? 'Waktu posting tidak tersedia'
+                          : 'Diposting ${timeAgo(report.targetPostedAt!)}',
                       style: AppTextStyles.helper,
                     ),
                   ],
@@ -257,7 +259,7 @@ class _ContentCard extends StatelessWidget {
                 ),
               ),
               child: Text(
-                '“${report.contentText}”',
+                '“${report.targetExcerpt}”',
                 style: AppTextStyles.input.copyWith(fontSize: 15, height: 1.5),
               ),
             ),
@@ -308,9 +310,9 @@ class _ReasonCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           ReasonChip(reason: report.reason),
           const SizedBox(height: AppSpacing.md),
-          Text(report.reason.title, style: AppTextStyles.fieldLabel),
+          Text(report.reason.label, style: AppTextStyles.fieldLabel),
           const SizedBox(height: AppSpacing.xs),
-          Text(report.reason.detail, style: AppTextStyles.helper),
+          Text(report.reason.description, style: AppTextStyles.helper),
           const SizedBox(height: AppSpacing.md),
           const Divider(height: 1, color: AppColors.outline),
           const SizedBox(height: AppSpacing.md),
@@ -325,7 +327,7 @@ class _ReasonCard extends StatelessWidget {
               border: Border.all(color: AppColors.outline),
             ),
             child: Text(
-              '“${report.reporterNote}”',
+              '“${(report.description?.trim().isNotEmpty ?? false) ? report.description : 'Pelapor tidak menambahkan keterangan.'}”',
               style: AppTextStyles.body.copyWith(fontStyle: FontStyle.italic),
             ),
           ),
@@ -363,7 +365,7 @@ class _ActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pending = report.status == ReportStatus.pending;
+    final pending = report.status == ReportStatus.menunggu;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.lg),

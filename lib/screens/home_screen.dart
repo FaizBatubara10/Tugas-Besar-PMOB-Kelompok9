@@ -4,7 +4,10 @@ import '../data/thread_repository.dart';
 import '../models/thread_post.dart';
 import '../models/user_profile.dart';
 import '../routes/app_routes.dart';
+import '../viewmodels/notification_view_model.dart';
+import 'package:provider/provider.dart';
 import '../viewmodels/home_view_model.dart';
+import '../viewmodels/hidden_content_view_model.dart';
 import 'thread_detail_screen.dart';
 import 'create_thread_screen.dart';
 import '../theme/app_theme.dart';
@@ -24,7 +27,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late final HomeViewModel _viewModel = HomeViewModel();
+    late final HomeViewModel _viewModel = HomeViewModel(
+    hiddenContent: context.read<HiddenContentViewModel>(),
+  );
   final _scrollController = ScrollController();
 
   @override
@@ -132,6 +137,10 @@ class _HomeScreenState extends State<HomeScreen> {
       Navigator.pushNamed(context, AppRoutes.communities);
       return;
     }
+    if (index == 2) {
+      Navigator.pushNamed(context, AppRoutes.notification);
+      return;
+    }
     if (index == 3) {
       Navigator.pushNamed(
         context,
@@ -178,7 +187,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         bottomNavigationBar: AppBottomNav(
           currentIndex: 0,
-          unreadCount: 3,
+          unreadCount: context.watch<NotificationViewModel>().unreadCount,
           onTap: _onNavTap,
           onCreate: _openCreateForm,
         ),

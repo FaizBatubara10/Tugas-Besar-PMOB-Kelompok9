@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
-
+import 'package:provider/provider.dart';
+import '../models/report_target.dart';
 import '../models/thread_post.dart';
 import '../models/user_profile.dart';
 import '../theme/app_theme.dart';
+import '../viewmodels/hidden_content_view_model.dart';
+import 'report_menu.dart';
+import 'thread_options_sheet.dart';
 import 'vote_control.dart';
 
 class ThreadCard extends StatelessWidget {
@@ -144,6 +148,34 @@ class ThreadCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (!isOwnPost)
+                  IconButton(
+                    tooltip: 'Opsi utas',
+                    onPressed: () => showContentOptionsSheet(
+                      context,
+                    onHide: () => _hideThread(context),
+                      onReport: () => showReportFlow(
+                        context,
+                        ReportTarget(
+                          type: ReportTargetType.thread,
+                          id: thread.id,
+                          authorName: thread.displayAuthor,
+                          excerpt: thread.title,
+                          communityName: thread.community,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(
+                      Icons.more_vert,
+                      color: AppColors.textMuted,
+                    ),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 40,
+                      minHeight: 40,
+                    ),
+                  )
+                else
                 PopupMenuButton<String>(
                   tooltip: 'Opsi postingan',
                   onSelected: (action) {
@@ -152,19 +184,14 @@ class ThreadCard extends StatelessWidget {
                     } else if (action == 'delete') {
                       onDelete?.call();
                     } else if (action == 'report') {
-                      showDialog<void>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const Text('Laporkan postingan'),
-                          content: const Text(
-                            'Fitur pelaporan postingan belum tersedia.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              child: const Text('Tutup'),
-                            ),
-                          ],
+                      showReportFlow(
+                        context,
+                        ReportTarget(
+                          type: ReportTargetType.thread,
+                          id: thread.id,
+                          authorName: thread.displayAuthor,
+                          excerpt: thread.title,
+                          communityName: thread.community,
                         ),
                       );
                     }
@@ -266,6 +293,28 @@ class ThreadCard extends StatelessWidget {
         ),
       ),
     );
+  }
+  /// Menyembunyikan utas ini dari tampilan pengguna, lalu memberi kesempatan
+  /// untuk membatalkan lewat snackbar.
+  void _hideThread(BuildContext context) {
+    final hidden = context.read<HiddenContentViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final threadId = thread.id;
+    hidden.hideThread(threadId);
+    // Di halaman detail, utas yang disembunyikan ditutup dan kembali ke daftar.
+    if (isDetail) navigator.pop();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Utas disembunyikan'),
+          action: SnackBarAction(
+            label: 'Urungkan',
+            onPressed: () => hidden.unhideThread(threadId),
+          ),
+        ),
+      );
   }
 
   Widget _photoItem(int index) {

@@ -1,6 +1,8 @@
 // lib/repositories/in_memory_community_repository.dart
 import 'package:unand_space/models/community.dart';
 import 'package:unand_space/models/report.dart';
+import 'package:unand_space/models/report_reason.dart';
+import 'package:unand_space/models/report_target.dart';
 import 'package:unand_space/models/thread_post.dart';
 import 'package:unand_space/repositories/community_repository.dart';
 
@@ -202,10 +204,10 @@ class InMemoryCommunityRepository implements CommunityRepository {
     final list = _reports[communityId] ?? [];
     final i = list.indexWhere((r) => r.id == reportId);
     if (i < 0) throw const RepositoryException('Laporan tidak ditemukan');
-    if (list[i].status != ReportStatus.pending) {
+    if (list[i].status != ReportStatus.menunggu) {
       throw const RepositoryException('Laporan ini sudah diproses');
     }
-    list[i] = list[i].copyWith(status: ReportStatus.rejected);
+    list[i] = list[i].copyWith(status: ReportStatus.ditolak);
   }
 
   @override
@@ -218,13 +220,13 @@ class InMemoryCommunityRepository implements CommunityRepository {
     final i = list.indexWhere((r) => r.id == reportId);
     if (i < 0) throw const RepositoryException('Laporan tidak ditemukan');
     final r = list[i];
-    if (r.status != ReportStatus.pending) {
+    if (r.status != ReportStatus.menunggu) {
       throw const RepositoryException('Laporan ini sudah diproses');
     }
-    if (r.contentType == ReportContentType.thread && r.contentId != null) {
-      _threads[communityId]?.removeWhere((t) => t.id == r.contentId);
+    if (r.targetType == ReportTargetType.thread) {
+      _threads[communityId]?.removeWhere((t) => t.id == r.targetId);
     }
-    list[i] = r.copyWith(status: ReportStatus.deleted);
+    list[i] = r.copyWith(status: ReportStatus.diproses);
   }
 
   // ---- DATA UJI SEMENTARA (hapus setelah modul utas dan laporan tersedia) ----
@@ -288,7 +290,7 @@ class InMemoryCommunityRepository implements CommunityRepository {
 
     var code = 101;
     Report report({
-      required ReportContentType type,
+      required ReportTargetType type,
       required String text,
       required String author,
       required Duration postedAgo,
@@ -299,37 +301,41 @@ class InMemoryCommunityRepository implements CommunityRepository {
       int up = 0,
       int cm = 0,
     }) {
+      final seq = ++_reportSeq;
       return Report(
-        id: 'r${++_reportSeq}',
+        id: 'r$seq',
         code: '#REP-${++code}',
-        contentType: type,
-        contentId: contentId,
-        contentText: text,
-        contentAuthor: author,
-        contentPostedAt: now.subtract(postedAgo),
+        reporterId: 'u-seed-$seq',
+        targetType: type,
+        targetId: contentId ?? 'c-seed-$seq',
+        targetExcerpt: text,
+        targetAuthorName: author,
+        targetPostedAt: now.subtract(postedAgo),
+        targetCommunityName: c.name,
         upvotes: up,
         commentCount: cm,
         reason: reason,
-        reporterNote: note,
+        description: note,
+        status: ReportStatus.menunggu,
         createdAt: now.subtract(reportedAgo),
       );
     }
 
     _reports[c.id] = [
       report(
-        type: ReportContentType.thread,
+        type: ReportTargetType.thread,
         contentId: maba.id,
         text: maba.body,
         author: maba.displayAuthor,
         postedAgo: const Duration(days: 1, hours: 3),
         reportedAgo: const Duration(days: 1),
-        reason: ReportReason.harassment,
+        reason: ReportReason.pelecehan,
         note: 'Utas ini mengajak merundung mahasiswa baru.',
         up: maba.upvotes,
         cm: maba.commentCount,
       ),
       report(
-        type: ReportContentType.comment,
+        type: ReportTargetType.comment,
         text: 'PROMO JOKI TUGAS AKHIR DAN SKRIPSI BERGARANSI 100% LULUS CEPAT, HUBUNGI WA KAMI SEKARANG',
         author: 'Dimas Aditya',
         postedAgo: const Duration(hours: 5),
@@ -338,13 +344,13 @@ class InMemoryCommunityRepository implements CommunityRepository {
         note: 'Komentar ini berisi promosi joki tugas yang melanggar aturan komunitas.',
       ),
       report(
-        type: ReportContentType.thread,
+        type: ReportTargetType.thread,
         contentId: dekanat.id,
         text: dekanat.body,
         author: dekanat.displayAuthor,
         postedAgo: const Duration(hours: 4),
         reportedAgo: const Duration(hours: 2),
-        reason: ReportReason.hoax,
+        reason: ReportReason.hoaks,
         note: 'Informasi jadwal ini tidak sesuai pengumuman resmi fakultas. Dekanat belum pernah mengeluarkan edaran tersebut dan memicu kepanikan mahasiswa angkatan 22 dan 23.',
         up: dekanat.upvotes,
         cm: dekanat.commentCount,

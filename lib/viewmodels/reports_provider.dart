@@ -12,7 +12,7 @@ class ReportsProvider extends ChangeNotifier {
   final String communityId;
 
   List<Report> reports = const [];
-  ReportStatus filter = ReportStatus.pending;
+  ReportStatus filter = ReportStatus.menunggu;
   bool isLoading = true;
   bool isBusy = false;
   String? loadError;

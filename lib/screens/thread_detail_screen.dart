@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
-
+import 'package:provider/provider.dart';
 import '../data/thread_repository.dart';
+import '../models/report_target.dart';
 import '../models/thread_comment.dart';
 import '../models/thread_post.dart';
 import '../models/user_profile.dart';
 import '../theme/app_theme.dart';
 import '../viewmodels/thread_detail_view_model.dart';
+import '../viewmodels/hidden_content_view_model.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/report_menu.dart';
+import '../widgets/thread_options_sheet.dart';
 import '../widgets/thread_card.dart';
 import '../widgets/vote_control.dart';
 import 'comment_composer_screen.dart';
@@ -38,6 +42,7 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
     onToggleFollow: widget.onToggleFollow,
     thread: widget.thread,
     currentUser: widget.currentUser,
+    hiddenContent: context.read<HiddenContentViewModel>(),
   )..loadComments();
   final _commentController = TextEditingController();
   ThreadComment? _replyTo;
@@ -206,6 +211,26 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
     if (!mounted || shouldDelete != true) return;
     final error = await _viewModel.deleteComment(comment);
     if (mounted && error != null) AppSnackbar.showError(context, error);
+  }
+
+  /// Menyembunyikan komentar dari tampilan pengguna, lalu memberi kesempatan
+  /// untuk membatalkan lewat snackbar.
+  void _hideComment(ThreadComment comment) {
+    final hidden = context.read<HiddenContentViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+    hidden.hideComment(comment.threadId, comment.id);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Komentar disembunyikan'),
+          action: SnackBarAction(
+            label: 'Urungkan',
+            onPressed: () =>
+                hidden.unhideComment(comment.threadId, comment.id),
+          ),
+        ),
+      );
   }
 
   Future<void> _acceptAnswer(ThreadComment comment) async {
@@ -473,6 +498,39 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                     Icons.check_circle,
                     color: AppColors.primary,
                     size: 17,
+                  ),
+                ),
+              if (!isOwnComment && !comment.isDeleted)
+                IconButton(
+                  tooltip: 'Opsi komentar',
+                  onPressed: () => showContentOptionsSheet(
+                    context,
+                    title: 'Opsi Komentar',
+                    reportLabel: 'Laporkan Komentar',
+                    hideLabel: 'Sembunyikan Komentar Ini',
+                    hideSubtitle: 'Jangan tampilkan komentar ini lagi.',
+                    onHide: () => _hideComment(comment),
+                    onReport: () => showReportFlow(
+                      context,
+                      ReportTarget(
+                        type: ReportTargetType.comment,
+                        id: comment.id,
+                        authorName: comment.authorName,
+                        excerpt: comment.content,
+                        communityName: _thread.community,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.more_vert,
+                    size: 20,
+                    color: AppColors.textMuted,
+                  ),
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
                   ),
                 ),
               if (isOwnComment && !comment.isDeleted)

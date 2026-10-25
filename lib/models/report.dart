@@ -1,97 +1,94 @@
-// lib/models/report.dart
+import 'report_reason.dart';
+import 'report_target.dart';
 
-/// Model laporan SEMENTARA untuk FR-11. Ganti dengan model laporan FR-04 saat merge.
-enum ReportContentType {
-  thread('Utas'),
-  comment('Komentar');
-
-  const ReportContentType(this.label);
-  final String label;
-}
-
+/// Status laporan (PRD Flow 5). Laporan baru selalu "Menunggu".
+/// Untuk moderator (FR-11): diproses = konten sudah dihapus.
 enum ReportStatus {
-  pending('Menunggu'),
-  rejected('Ditolak'),
-  deleted('Dihapus');
+  menunggu('Menunggu'),
+  diproses('Diproses'),
+  ditolak('Ditolak');
 
   const ReportStatus(this.label);
+
   final String label;
+
+  String get apiValue => name;
+
+  /// Label di antrean moderator. Di sisi moderator, "diproses" berarti
+  /// konten yang dilaporkan sudah dihapus.
+  String get moderatorLabel => switch (this) {
+        ReportStatus.menunggu => 'Menunggu',
+        ReportStatus.diproses => 'Dihapus',
+        ReportStatus.ditolak => 'Ditolak',
+      };
 }
 
-enum ReportReason {
-  spam(
-    'Spam',
-    'Spam atau Promosi',
-    'Konten berulang, iklan, atau promosi yang tidak relevan dengan komunitas.',
-  ),
-  hoax(
-    'Hoaks',
-    'Informasi Palsu / Hoaks Seputar Akademik',
-    'Penyebaran informasi keliru terkait pengumuman fakultas atau jadwal perkuliahan.',
-  ),
-  sara(
-    'SARA',
-    'Konten SARA',
-    'Konten yang menyerang suku, agama, ras, atau antargolongan.',
-  ),
-  harassment(
-    'Pelecehan',
-    'Pelecehan atau Perundungan',
-    'Konten yang menyerang, merendahkan, atau mengintimidasi individu tertentu.',
-  ),
-  urgent('Mendesak', 'Mendesak', 'Konten yang memerlukan penanganan segera.'),
-  other('Lainnya', 'Alasan Lainnya', 'Alasan di luar kategori yang tersedia.');
-
-  const ReportReason(this.label, this.title, this.detail);
-  final String label;
-  final String title;
-  final String detail;
-}
-
+/// Model laporan tunggal untuk FR-04 (pelapor) dan FR-11 (moderator).
 class Report {
   const Report({
     required this.id,
-    required this.code,
-    required this.contentType,
-    required this.contentText,
-    required this.contentAuthor,
-    required this.contentPostedAt,
+    required this.reporterId,
+    required this.targetType,
+    required this.targetId,
+    required this.targetExcerpt,
+    required this.targetAuthorName,
     required this.reason,
-    required this.reporterNote,
+    required this.status,
     required this.createdAt,
-    this.contentId,
+    this.description,
+    this.targetCommunityName,
+    this.code,
+    this.targetPostedAt,
     this.upvotes = 0,
     this.commentCount = 0,
-    this.status = ReportStatus.pending,
   });
 
   final String id;
-  final String code; // contoh: #REP-104
-  final ReportContentType contentType;
-  final String? contentId; // id utas jika contentType == thread
-  final String contentText;
-  final String contentAuthor;
-  final DateTime contentPostedAt;
+  final String reporterId;
+  final ReportTargetType targetType;
+  final String targetId;
+  final String targetExcerpt;
+  final String targetAuthorName;
+  final ReportReason reason;
+  final String? description;
+  final String? targetCommunityName;
+  final ReportStatus status;
+  final DateTime createdAt;
+
+  // --- Opsional, dipakai antrean moderator (FR-11) ---
+  final String? code; // contoh: #REP-104
+  final DateTime? targetPostedAt;
   final int upvotes;
   final int commentCount;
-  final ReportReason reason;
-  final String reporterNote;
-  final DateTime createdAt;
-  final ReportStatus status;
+
+  String get displayCode => code ?? '#$id';
 
   Report copyWith({ReportStatus? status}) => Report(
-    id: id,
-    code: code,
-    contentType: contentType,
-    contentId: contentId,
-    contentText: contentText,
-    contentAuthor: contentAuthor,
-    contentPostedAt: contentPostedAt,
-    upvotes: upvotes,
-    commentCount: commentCount,
-    reason: reason,
-    reporterNote: reporterNote,
-    createdAt: createdAt,
-    status: status ?? this.status,
-  );
+        id: id,
+        reporterId: reporterId,
+        targetType: targetType,
+        targetId: targetId,
+        targetExcerpt: targetExcerpt,
+        targetAuthorName: targetAuthorName,
+        reason: reason,
+        description: description,
+        targetCommunityName: targetCommunityName,
+        status: status ?? this.status,
+        createdAt: createdAt,
+        code: code,
+        targetPostedAt: targetPostedAt,
+        upvotes: upvotes,
+        commentCount: commentCount,
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'report_id': id,
+        'reporter_id': reporterId,
+        'target_type': targetType.apiValue,
+        'target_id': targetId,
+        'reason': reason.apiValue,
+        'description': description,
+        'status': status.apiValue,
+        'created_at': createdAt.toIso8601String(),
+      };
 }

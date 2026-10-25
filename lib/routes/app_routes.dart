@@ -9,6 +9,8 @@ import '../screens/create_thread_screen.dart';
 import '../screens/detail_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/login_page.dart';
+import '../screens/my_reports_screen.dart';
+import '../screens/notification_screen.dart';
 import '../screens/not_found_screen.dart';
 import '../screens/profile_screen.dart';
 
@@ -22,6 +24,8 @@ class AppRoutes {
   static const String profile = '/profile';
   static const String detail = '/detail';
   static const String catatanForm = '/catatan-form';
+  static const String notification = '/notifikasi';
+  static const String myReports = '/laporan-saya';
 
   static Route<dynamic>? onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -38,6 +42,16 @@ class AppRoutes {
       case home:
         return MaterialPageRoute<void>(
           builder: (_) => const HomeScreen(currentUser: UserProfile.demo),
+          settings: settings,
+        );
+      case notification:
+        return MaterialPageRoute<void>(
+          builder: (_) => const NotificationScreen(),
+          settings: settings,
+        );
+      case myReports:
+        return MaterialPageRoute<void>(
+          builder: (_) => const MyReportsScreen(),
           settings: settings,
         );
       case profile:

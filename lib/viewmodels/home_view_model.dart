@@ -2,18 +2,27 @@ import 'package:flutter/foundation.dart';
 
 import '../data/thread_repository.dart';
 import '../models/thread_post.dart';
+import 'hidden_content_view_model.dart';
 
 enum ViewStatus { loading, success, error }
 
 enum FeedFilter { terbaru, semuaKomunitas, terpopuler, belumTerjawab }
 
 class HomeViewModel extends ChangeNotifier {
-  HomeViewModel({ThreadRepository? repository})
-    : _repository = repository ?? ThreadRepository.instance;
+  HomeViewModel({
+    ThreadRepository? repository,
+    HiddenContentViewModel? hiddenContent,
+  }) : _repository = repository ?? ThreadRepository.instance,
+       _hiddenContent = hiddenContent {
+    // Daftar utas diperbarui otomatis saat ada utas yang disembunyikan atau
+    // ditampilkan kembali.
+    _hiddenContent?.addListener(_onHiddenChanged);
+  }
 
   static const int pageSize = 10;
 
   final ThreadRepository _repository;
+  final HiddenContentViewModel? _hiddenContent;
   ViewStatus _status = ViewStatus.loading;
   List<ThreadPost> _threads = [];
   String _errorMessage = '';
@@ -38,7 +47,9 @@ class HomeViewModel extends ChangeNotifier {
   Set<String> get followed => Set.unmodifiable(_followed);
 
   List<ThreadPost> get visibleThreads {
-    var list = List.of(_threads);
+    var list = _threads
+        .where((thread) => !(_hiddenContent?.isThreadHidden(thread.id) ?? false))
+        .toList();
 
     if (_tabIndex == 1) {
       list = list
@@ -183,6 +194,8 @@ class HomeViewModel extends ChangeNotifier {
     }
   }
 
+  void _onHiddenChanged() => _notifyListeners();
+
   void _notifyListeners() {
     if (!_disposed) notifyListeners();
   }
@@ -190,6 +203,7 @@ class HomeViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _hiddenContent?.removeListener(_onHiddenChanged);
     super.dispose();
   }
 }

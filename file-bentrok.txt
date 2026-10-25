@@ -1,0 +1,16 @@
+﻿lib/main.dart
+lib/models/community.dart
+lib/models/item.dart
+lib/models/report.dart
+lib/models/user_profile.dart
+lib/repositories/community_repository.dart
+lib/routes/app_routes.dart
+lib/screens/catatan_form_screen.dart
+lib/screens/detail_screen.dart
+lib/screens/home_screen.dart
+lib/screens/login_page.dart
+lib/screens/profile_screen.dart
+lib/screens/thread_detail_screen.dart
+lib/theme/app_theme.dart
+lib/utils/validators.dart
+lib/widgets/thread_card.dart

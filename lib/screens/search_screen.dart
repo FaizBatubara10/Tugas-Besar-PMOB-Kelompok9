@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-
+import 'package:provider/provider.dart';
 import '../data/thread_repository.dart';
 import '../models/thread_post.dart';
 import '../models/user_profile.dart';
 import '../theme/app_theme.dart';
+import '../viewmodels/hidden_content_view_model.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/state_views.dart';
 import '../widgets/thread_card.dart';
@@ -37,7 +38,9 @@ class _SearchScreenState extends State<SearchScreen> {
   List<ThreadPost> get _results {
     final query = _query.trim().toLowerCase();
     if (query.isEmpty) return const [];
+    final hidden = context.read<HiddenContentViewModel>();
     final matches = _repository.threads.where((thread) {
+      if (hidden.isThreadHidden(thread.id)) return false;
       return thread.title.toLowerCase().contains(query) ||
           thread.content.toLowerCase().contains(query) ||
           thread.topics.any((topic) => topic.toLowerCase().contains(query)) ||
@@ -152,6 +155,8 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Bangun ulang hasil saat ada utas yang disembunyikan atau ditampilkan lagi.
+    context.watch<HiddenContentViewModel>();
     final query = _query;
     final results = _results;
     return Scaffold(
