@@ -1,4 +1,4 @@
-import '../models/item.dart';
+import 'package:unand_space/models/item.dart';
 
 /// Sumber data sementara (dummy). Nanti bisa diganti dengan API/database.
 class ItemRepository {
@@ -7,7 +7,7 @@ class ItemRepository {
       id: '1',
       title:
           'Bagaimana tips memilih dosen pembimbing skripsi di Fasilkom Unand agar lancar?',
-      subtitle: "Fajar Ramadhan GÇó Information Systems '24",
+      subtitle: "Fajar Ramadhan Gï¿½ï¿½ Information Systems '24",
       description:
           'Bagi kakak-kakak tingkat yang sudah lulus atau sedang seminar, mohon pencerahannya terkait kriteria dosen pembimbing yang responsif dan bagaimana etika menghubungi beliau pertama kali.',
     ),
@@ -15,7 +15,7 @@ class ItemRepository {
       id: '2',
       title:
           'Rekomendasi tempat belajar & nugas yang tenang di sekitar Kampus Limau Manis?',
-      subtitle: "Aisyah Putri GÇó Kedokteran '22",
+      subtitle: "Aisyah Putri Gï¿½ï¿½ Kedokteran '22",
       description:
           'Perpustakaan pusat sering ramai saat minggu UTS. Apakah ada working space atau kafe ramah mahasiswa dengan wifi kencang dan colokan memadai di dekat gerbang Unand?',
     ),
@@ -23,7 +23,7 @@ class ItemRepository {
       id: '3',
       title:
           'Prosedur pengajuan cuti akademik semester ganjil melalui portal akademik Unand?',
-      subtitle: "Rian Hidayat GÇó Teknik Elektro '23",
+      subtitle: "Rian Hidayat Gï¿½ï¿½ Teknik Elektro '23",
       description:
           'Apakah surat pengantar dari Kaprodi harus diunggah secara online atau diserahkan fisik ke BAAK? Mohon info batas akhir pengajuannya juga, rekan-rekan.',
     ),

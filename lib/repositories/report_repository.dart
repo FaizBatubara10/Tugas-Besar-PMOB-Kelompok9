@@ -1,9 +1,9 @@
 // Model laporan dan status laporan
-import '../models/report.dart';
+import 'package:unand_space/models/report.dart';
 // Model alasan laporan
-import '../models/report_reason.dart';
+import 'package:unand_space/models/report_reason.dart';
 // Model target laporan (konten yang dilaporkan)
-import '../models/report_target.dart';
+import 'package:unand_space/models/report_target.dart';
 
 // =============================================================================
 // VALIDATION (3): Exception yang dilempar ketika pengguna mencoba melaporkan

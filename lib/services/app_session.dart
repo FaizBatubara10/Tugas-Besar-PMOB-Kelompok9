@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
-import '../data/thread_repository.dart';
-import '../models/user_profile.dart';
+import 'package:unand_space/data/repositories/thread_repository.dart';
+import 'package:unand_space/models/user_profile.dart';
 import 'api_service.dart';
 
 /// Sesi login aplikasi.

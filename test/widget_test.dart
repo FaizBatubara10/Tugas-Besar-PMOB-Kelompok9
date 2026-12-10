@@ -8,7 +8,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:unand_space/main.dart';
-import 'package:unand_space/screens/home_screen.dart';
+import 'package:unand_space/presentation/screens/home_screen.dart';
 
 void main() {
   testWidgets('App starts on the home screen', (WidgetTester tester) async {

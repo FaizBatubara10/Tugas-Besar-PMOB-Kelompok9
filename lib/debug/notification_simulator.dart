@@ -2,12 +2,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../data/thread_repository.dart';
-import '../models/report.dart';
-import '../models/thread_comment.dart';
-import '../models/thread_post.dart';
-import '../models/user_profile.dart';
-import '../repositories/report_repository.dart';
+import 'package:unand_space/data/repositories/thread_repository.dart';
+import 'package:unand_space/models/report.dart';
+import 'package:unand_space/models/thread_comment.dart';
+import 'package:unand_space/models/thread_post.dart';
+import 'package:unand_space/models/user_profile.dart';
+import 'package:unand_space/repositories/report_repository.dart';
 
 /// Tombol simulasi di halaman Notifikasi hanya tampil saat mode debug.
 /// Ubah ke `true` kalau ingin menampilkannya juga di build profile/release

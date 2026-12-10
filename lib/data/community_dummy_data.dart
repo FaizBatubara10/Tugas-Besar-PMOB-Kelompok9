@@ -1,4 +1,4 @@
-import '../models/community.dart';
+import 'package:unand_space/models/community.dart';
 
 /// Data dummy sudah dipindahkan sepenuhnya ke database MySQL (seed.sql).
 /// List ini dikosongkan agar seluruh data komunitas murni diambil dari server/database.

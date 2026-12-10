@@ -5,16 +5,16 @@ import 'package:unand_space/repositories/community_repository.dart';
 import 'package:unand_space/repositories/http_community_repository.dart';
 import 'package:unand_space/repositories/http_report_repository.dart';
 import 'package:unand_space/repositories/report_repository.dart';
-import 'package:unand_space/viewmodels/community_membership_view_model.dart';
-import 'package:unand_space/viewmodels/hidden_content_view_model.dart';
-import 'package:unand_space/viewmodels/my_reports_view_model.dart';
-import 'package:unand_space/viewmodels/notification_view_model.dart';
-import 'package:unand_space/viewmodels/profile_view_model.dart';
-import 'package:unand_space/viewmodels/theme_view_model.dart';
+import 'package:unand_space/presentation/viewmodels/community_membership_view_model.dart';
+import 'package:unand_space/presentation/viewmodels/hidden_content_view_model.dart';
+import 'package:unand_space/presentation/viewmodels/my_reports_view_model.dart';
+import 'package:unand_space/presentation/viewmodels/notification_view_model.dart';
+import 'package:unand_space/presentation/viewmodels/profile_view_model.dart';
+import 'package:unand_space/presentation/viewmodels/theme_view_model.dart';
 import 'notification_service.dart';
 import 'services/app_session.dart';
-import 'routes/app_routes.dart';
-import 'theme/app_theme.dart';
+import 'package:unand_space/config/routing/app_routes.dart';
+import 'package:unand_space/core/theme/app_theme.dart';
 
 /// Dipakai untuk membuka halaman dari luar widget tree, yaitu saat pengguna
 /// mengetuk notifikasi di bilah notifikasi HP.
