@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 import 'package:unand_space/theme/app_text_styles.dart';
 
@@ -21,24 +21,24 @@ class PrivacySwitchCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showHeader) ...[
-          const Text(
+          Text(
             'PENGATURAN AKSES & PRIVASI',
-            style: AppTextStyles.sectionCaps,
+            style: AppTextStyles.sectionCaps(context),
           ),
           const SizedBox(height: AppSpacing.md),
         ],
         Container(
           padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
-            color: AppColors.surfaceTint,
+            color: context.adaptiveSurfaceAlt,
             borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const CircleAvatar(
-                backgroundColor: Color(0xFFA6F5B4),
-                child: Icon(Icons.public, color: AppColors.primary),
+              CircleAvatar(
+                backgroundColor: context.adaptivePrimaryContainer,
+                child: Icon(Icons.public, color: context.adaptivePrimary),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -54,7 +54,7 @@ class PrivacySwitchCard extends StatelessWidget {
                       value
                           ? 'Terbuka untuk seluruh sivitas akademika Universitas Andalas. Postingan dan arsip diskusi dapat dibaca mahasiswa lain.'
                           : 'Hanya anggota yang dapat membaca postingan dan arsip diskusi.', // asumsi, lihat catatan
-                      style: AppTextStyles.helper,
+                      style: AppTextStyles.helper(context),
                     ),
                   ],
                 ),
@@ -62,8 +62,8 @@ class PrivacySwitchCard extends StatelessWidget {
               Switch(
                 value: value,
                 onChanged: onChanged,
-                activeThumbColor: AppColors.onPrimary,
-                activeTrackColor: AppColors.primary,
+                activeThumbColor: context.adaptiveOnPrimary,
+                activeTrackColor: context.adaptivePrimary,
               ),
             ],
           ),

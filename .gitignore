@@ -51,3 +51,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+backend/.env
+backend/node_modules/
+backend/uploads/
+*.bak
+*.bak2

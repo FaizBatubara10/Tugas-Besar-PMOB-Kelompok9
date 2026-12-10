@@ -65,6 +65,35 @@ enum ReportReason {
   // Deskripsi detail yang tampil di bawah label pada kartu pilihan
   final String description;
 
-  // Nilai yang dikirim ke server/API
+  // Nama enum (catatan: BUKAN nilai yang diterima backend; untuk kirim ke
+  // backend pakai _reasonToApi di HttpReportRepository)
   String get apiValue => name;
+
+  /// Mengubah teks dari backend/UI menjadi enum.
+  /// Menerima nilai backend ("spam", "hoaks", "lainnya", ...), nama enum,
+  /// label, maupun label pendek. Tidak dikenali -> [ReportReason.lainnya].
+  ///
+  /// Dipakai sebagai: ReportReason.fromLabel(m['reason']?.toString() ?? 'Lainnya')
+  /// (static method, jadi tidak memicu error "Enums can't be instantiated").
+  static ReportReason fromLabel(String value) {
+    final v = value.trim().toLowerCase();
+
+    for (final r in ReportReason.values) {
+      if (r.name.toLowerCase() == v ||
+          r.label.toLowerCase() == v ||
+          r.shortLabel.toLowerCase() == v) {
+        return r;
+      }
+    }
+
+    if (v.contains('spam')) return ReportReason.spam;
+    if (v.contains('hoaks')) return ReportReason.hoaks;
+    if (v.contains('sara')) return ReportReason.sara;
+    if (v.contains('pelecehan')) return ReportReason.pelecehan;
+    if (v.contains('hak') || v.contains('cipta')) return ReportReason.hakCipta;
+    if (v.contains('etik') || v.contains('asusila')) {
+      return ReportReason.kodeEtik;
+    }
+    return ReportReason.lainnya;
+  }
 }

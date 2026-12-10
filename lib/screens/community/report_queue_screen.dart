@@ -5,7 +5,7 @@ import 'package:unand_space/models/community.dart';
 import 'package:unand_space/models/report.dart';
 import 'package:unand_space/repositories/community_repository.dart';
 import 'package:unand_space/screens/community/report_detail_screen.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 import 'package:unand_space/theme/app_text_styles.dart';
 import 'package:unand_space/utils/format.dart';
@@ -55,9 +55,9 @@ class _QueueView extends StatelessWidget {
     final p = context.watch<ReportsProvider>();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.adaptiveBackground,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: context.adaptiveSurface,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 1,
         titleSpacing: 0,
@@ -65,7 +65,7 @@ class _QueueView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Antrean Laporan', style: AppTextStyles.appBarTitle),
-            Text(communityName, style: AppTextStyles.helper),
+            Text(communityName, style: AppTextStyles.helper(context)),
           ],
         ),
         actions: const [
@@ -95,7 +95,7 @@ class _QueueView extends StatelessWidget {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(p.loadError!, style: AppTextStyles.body),
+                              Text(p.loadError!, style: AppTextStyles.body(context)),
                               TextButton(
                                 onPressed: p.load,
                                 child: const Text('Coba lagi'),
@@ -116,12 +116,12 @@ class _QueueView extends StatelessWidget {
                                   p.filter == ReportStatus.menunggu
                                       ? 'Menampilkan ${items.length} laporan aktif'
                                       : 'Menampilkan ${items.length} laporan',
-                                  style: AppTextStyles.helper,
+                                  style: AppTextStyles.helper(context),
                                 ),
                               ),
-                              const Text(
+                              Text(
                                 'Tekan kartu untuk meninjau',
-                                style: AppTextStyles.helper,
+                                style: AppTextStyles.helper(context),
                               ),
                             ],
                           ),
@@ -158,21 +158,21 @@ class _ModeratorBadge extends StatelessWidget {
         vertical: 6,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFFE6F7EC),
+        color: context.adaptivePrimaryContainer,
         borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-        border: Border.all(color: const Color(0xFFBFE8CC)),
+        border: Border.all(color: (context.isDarkMode ? context.adaptivePrimary.withValues(alpha: 0.4) : const Color(0xFFBFE8CC))),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.verified_user, size: 14, color: AppColors.primary),
+          Icon(Icons.verified_user, size: 14, color: context.adaptivePrimary),
           SizedBox(width: 6),
           Text(
             'Moderator',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: AppColors.primary,
+              color: context.adaptivePrimary,
             ),
           ),
         ],
@@ -189,7 +189,7 @@ class _FilterBar extends StatelessWidget {
     final p = context.watch<ReportsProvider>();
     return Container(
       width: double.infinity,
-      color: AppColors.surface,
+      color: context.adaptiveSurface,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -227,9 +227,9 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? AppColors.onPrimary : AppColors.textPrimary;
+    final fg = selected ? context.adaptiveOnPrimary : context.adaptiveTextPrimary;
     return Material(
-      color: selected ? AppColors.primary : const Color(0xFFEEF1F6),
+      color: selected ? context.adaptivePrimary : context.adaptiveSurfaceAlt,
       shape: const StadiumBorder(),
       child: InkWell(
         customBorder: const StadiumBorder(),
@@ -254,7 +254,7 @@ class _FilterChip extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: selected ? Colors.white24 : const Color(0xFFD9DEE8),
+                    color: selected ? Colors.white24 : context.adaptiveBorder,
                     borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
                   ),
                   child: Text(
@@ -286,11 +286,11 @@ class _ReportCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Material(
-        color: AppColors.surface,
+        color: context.adaptiveSurface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-          side: const BorderSide(color: AppColors.outline),
+          side: BorderSide(color: context.adaptiveBorder),
         ),
         child: InkWell(
           onTap: onTap,
@@ -308,12 +308,12 @@ class _ReportCard extends StatelessWidget {
                         '• Laporan ${report.displayCode}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.helper,
+                        style: AppTextStyles.helper(context),
                       ),
                     ),
                     Text(
                       timeAgo(report.createdAt),
-                      style: AppTextStyles.helper,
+                      style: AppTextStyles.helper(context),
                     ),
                   ],
                 ),
@@ -328,7 +328,7 @@ class _ReportCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                const Divider(height: 1, color: AppColors.outline),
+                Divider(height: 1, color: context.adaptiveBorder),
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
@@ -336,9 +336,9 @@ class _ReportCard extends StatelessWidget {
                     const SizedBox(width: AppSpacing.sm),
                     ReportStatusBadge(status: report.status),
                     const Spacer(),
-                    const Icon(
+                    Icon(
                       Icons.chevron_right,
-                      color: AppColors.textSecondary,
+                      color: context.adaptiveTextSecondary,
                     ),
                   ],
                 ),
@@ -359,17 +359,17 @@ class _GuidelineCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: const Color(0xFFE6F7EC),
+        color: context.adaptivePrimaryContainer,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        border: Border.all(color: const Color(0xFFBFE8CC)),
+        border: Border.all(color: (context.isDarkMode ? context.adaptivePrimary.withValues(alpha: 0.4) : const Color(0xFFBFE8CC))),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundColor: Color(0xFFCDEFD8),
-            child: Icon(Icons.gavel, size: 18, color: AppColors.primary),
+            backgroundColor: context.adaptivePrimaryContainer,
+            child: Icon(Icons.gavel, size: 18, color: context.adaptivePrimary),
           ),
           SizedBox(width: AppSpacing.md),
           Expanded(
@@ -384,7 +384,7 @@ class _GuidelineCard extends StatelessWidget {
                 Text(
                   'Tinjau bukti laporan secara objektif sesuai aturan komunitas. '
                   'Tolak jika laporan tidak terbukti, hapus jika konten melanggar.',
-                  style: AppTextStyles.helper,
+                  style: AppTextStyles.helper(context),
                 ),
               ],
             ),
@@ -413,14 +413,14 @@ class _EmptyState extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: BoxDecoration(
-                color: const Color(0xFFE6F7EC),
+                color: context.adaptivePrimaryContainer,
                 shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFBFE8CC)),
+                border: Border.all(color: (context.isDarkMode ? context.adaptivePrimary.withValues(alpha: 0.4) : const Color(0xFFBFE8CC))),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.check_circle_outline,
                 size: 36,
-                color: AppColors.primary,
+                color: context.adaptivePrimary,
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -428,10 +428,10 @@ class _EmptyState extends StatelessWidget {
               isPending
                   ? 'Tidak ada laporan menunggu'
                   : 'Belum ada laporan ${status.moderatorLabel.toLowerCase()}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
+                color: context.adaptiveTextPrimary,
               ),
               textAlign: TextAlign.center,
             ),
@@ -440,7 +440,7 @@ class _EmptyState extends StatelessWidget {
               isPending
                   ? 'Semua laporan di komunitas ini sudah diproses.'
                   : 'Laporan dengan status ini akan tampil di sini.',
-              style: AppTextStyles.body,
+              style: AppTextStyles.body(context),
               textAlign: TextAlign.center,
             ),
           ],

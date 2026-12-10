@@ -1,8 +1,16 @@
+import 'dart:convert';
+
+import '../viewmodels/profile_view_model.dart';
+import 'package:provider/provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models/account_profile.dart';
-import '../theme/faiz_theme.dart';
+import '../theme/app_theme.dart';
+import '../utils/image_source.dart';
+import '../utils/photo_compressor.dart';
 
 /// Layar edit profil — mengembalikan [AccountProfile] yang sudah diperbarui
 /// saat pengguna menekan "Simpan Perubahan".
@@ -23,7 +31,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _bioCtrl;
   late final TextEditingController _linkedinCtrl;
   late bool _hideYear;
+  String? _avatarPath;
   bool _saving = false;
+  final _picker = ImagePicker();
 
   @override
   void initState() {
@@ -34,8 +44,110 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _bioCtrl = TextEditingController(text: p.bio);
     _linkedinCtrl = TextEditingController(text: p.linkedinUrl);
     _hideYear = p.hideYearFromPublic;
+    _avatarPath = p.avatarAsset;
 
     _bioCtrl.addListener(() => setState(() {}));
+  }
+
+  Future<void> _pickAvatar(ImageSource source) async {
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: kIsWeb ? null : 1600,
+        maxHeight: kIsWeb ? null : 1600,
+        imageQuality: kIsWeb ? null : 90,
+      );
+      if (file == null || !mounted) return;
+      final rawBytes = await file.readAsBytes();
+      if (rawBytes.length > 5 * 1024 * 1024) {
+        if (!mounted) return;
+        _showError('Ukuran foto maksimal 5 MB.');
+        return;
+      }
+      final processedBytes = await compressAvatarPhoto(rawBytes);
+      if (!mounted) return;
+      final dataUri = 'data:image/jpeg;base64,${base64Encode(processedBytes)}';
+      setState(() => _avatarPath = dataUri);
+    } catch (_) {
+      if (!mounted) return;
+      _showError('Tidak dapat mengakses kamera/galeri.');
+    }
+  }
+
+  void _removeAvatar() {
+    setState(() => _avatarPath = null);
+  }
+
+  void _showAvatarOptionsSheet() {
+    final hasPhoto = _avatarPath != null && _avatarPath!.trim().isNotEmpty;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Foto Profil',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.photo_library_outlined,
+                color: context.adaptivePrimary,
+              ),
+              title: const Text(
+                'Pilih dari Galeri',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _pickAvatar(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.photo_camera_outlined,
+                color: context.adaptivePrimary,
+              ),
+              title: const Text(
+                'Ambil Foto Kamera',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _pickAvatar(ImageSource.camera);
+              },
+            ),
+            if (hasPhoto)
+              ListTile(
+                leading: Icon(
+                  Icons.delete_outline_rounded,
+                  color: context.adaptiveError,
+                ),
+                title: Text(
+                  'Hapus Foto Profil',
+                  style: TextStyle(
+                    color: context.adaptiveError,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  _removeAvatar();
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -59,19 +171,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
 
     setState(() => _saving = true);
-    // Simulasi delay simpan (misal ke API)
-    await Future<void>.delayed(const Duration(milliseconds: 600));
 
-    if (!mounted) return;
     final updated = widget.initial.copyWith(
       fullName: _nameCtrl.text.trim(),
       username: _usernameCtrl.text.trim(),
       bio: _bioCtrl.text.trim(),
       linkedinUrl: _linkedinCtrl.text.trim(),
       hideYearFromPublic: _hideYear,
+      avatarAsset: _avatarPath,
+      clearAvatar: _avatarPath == null,
     );
 
-    Navigator.of(context).pop(updated);
+    try {
+      final saved =
+          await context.read<ProfileViewModel>().saveToServer(updated);
+      if (!mounted) return;
+      Navigator.of(context).pop(saved);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      _showError(e.toString());
+    }
   }
 
   void _showError(String msg) {
@@ -82,27 +202,41 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     ));
   }
 
-  @override
-  Widget build(BuildContext context) =>
-      FaizThemed(child: Builder(builder: _buildThemed));
+   @override
+  Widget build(BuildContext context) {
+    return FaizThemed(
+      child: Builder(
+        builder: _buildThemed,
+      ),
+    );
+  }
 
   Widget _buildThemed(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final p = widget.initial;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      // Warna latar mengikuti tema aktif (terang/gelap), tidak dipaksa hitam.
+      backgroundColor: context.adaptiveBackground,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: context.adaptiveBackground,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Text('Edit Profil',
-            style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 17,
-                color: Color(0xFF1B1F1D))),
+        scrolledUnderElevation: 0,
+        title: Text(
+          'Edit Profil',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 17,
+            color: context.adaptiveTextPrimary,
+          ),
+        ),
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF1B1F1D)),
+          icon: Icon(
+            Icons.arrow_back,
+            color: context.adaptiveTextPrimary,
+          ),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
@@ -113,41 +247,98 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           Center(
             child: Column(
               children: [
-                Stack(
-                  children: [
-                    CircleAvatar(
-                      radius: 44,
-                      backgroundColor: AppColors.primaryLight,
-                      child: p.avatarAsset != null
-                          ? null
-                          : const Icon(Icons.person,
-                              size: 44, color: AppColors.primary),
-                    ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
-                          border:
-                              Border.all(color: Colors.white, width: 2),
-                        ),
-                        padding: const EdgeInsets.all(5),
-                        child: const Icon(Icons.camera_alt,
-                            size: 16, color: Colors.white),
+                GestureDetector(
+                  onTap: _showAvatarOptionsSheet,
+                  child: Stack(
+                    children: [
+                      Builder(
+                        builder: (context) {
+                          final avatarProvider = imageProviderFor(_avatarPath);
+                          return CircleAvatar(
+                            radius: 44,
+                            backgroundColor: context.adaptivePrimaryContainer,
+                            backgroundImage: avatarProvider,
+                            child: avatarProvider != null
+                                ? null
+                                : Icon(
+                                    Icons.person,
+                                    size: 44,
+                                    color: context.adaptivePrimary,
+                                  ),
+                          );
+                        },
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: context.adaptivePrimary,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: context.adaptiveBackground,
+                              width: 2,
+                            ),
+                          ),
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            Icons.camera_alt,
+                            size: 16,
+                            color: context.adaptiveOnPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
-                Text('Ubah Foto Profil',
-                    style: text.bodySmall?.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600)),
-                Text('JPG, PNG atau WebP (Maks. 5MB)',
-                    style: text.labelSmall
-                        ?.copyWith(color: AppColors.textSecondary)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    TextButton.icon(
+                      onPressed: _showAvatarOptionsSheet,
+                      icon: Icon(
+                        Icons.photo_camera_outlined,
+                        size: 16,
+                        color: context.adaptivePrimary,
+                      ),
+                      label: Text(
+                        _avatarPath != null && _avatarPath!.trim().isNotEmpty
+                            ? 'Ganti Foto'
+                            : 'Ubah Foto Profil',
+                        style: text.bodySmall?.copyWith(
+                          color: context.adaptivePrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (_avatarPath != null &&
+                        _avatarPath!.trim().isNotEmpty) ...[
+                      const SizedBox(width: 4),
+                      TextButton.icon(
+                        onPressed: _removeAvatar,
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          size: 16,
+                          color: context.adaptiveError,
+                        ),
+                        label: Text(
+                          'Hapus Foto',
+                          style: text.bodySmall?.copyWith(
+                            color: context.adaptiveError,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                Text(
+                  'JPG, PNG atau WebP (Maks. 5MB)',
+                  style: text.labelSmall?.copyWith(
+                    color: context.adaptiveTextSecondary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -174,8 +365,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               suffixIcon: ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _usernameCtrl,
                 builder: (_, val, _) => val.text.isNotEmpty
-                    ? const Icon(Icons.check_circle,
-                        color: AppColors.primary)
+                    ? Icon(Icons.check_circle,
+                        color: context.adaptivePrimary)
                     : const SizedBox.shrink(),
               ),
             ),
@@ -197,7 +388,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 Text(
                   '$currentLength/${maxLength ?? _bioMaxChars}',
                   style: text.labelSmall
-                      ?.copyWith(color: AppColors.textSecondary),
+                      ?.copyWith(color: context.adaptiveTextSecondary),
                 ),
             decoration: const InputDecoration(
               hintText: 'Ceritakan sedikit tentang dirimu...',
@@ -213,11 +404,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.verified, size: 14, color: AppColors.primary),
+                Icon(Icons.verified, size: 14, color: context.adaptivePrimary),
                 const SizedBox(width: 4),
                 Text('Terverifikasi SIA',
                     style: text.labelSmall?.copyWith(
-                        color: AppColors.primary,
+                        color: context.adaptivePrimary,
                         fontWeight: FontWeight.w600)),
               ],
             ),
@@ -227,21 +418,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             padding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             decoration: BoxDecoration(
-              color: AppColors.surfaceAlt,
+              color: context.adaptiveSurfaceAlt,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.divider),
+              border: Border.all(color: context.adaptiveBorder),
             ),
             child: Row(
               children: [
-                const Icon(Icons.school_outlined,
-                    size: 18, color: AppColors.primary),
+                Icon(Icons.school_outlined,
+                    size: 18, color: context.adaptivePrimary),
                 const SizedBox(width: 8),
                 Text(p.yearLabel,
                     style: text.bodyMedium
-                        ?.copyWith(color: AppColors.textSecondary)),
+                        ?.copyWith(color: context.adaptiveTextSecondary)),
                 const Spacer(),
-                const Icon(Icons.lock_outline,
-                    size: 16, color: AppColors.textSecondary),
+                Icon(Icons.lock_outline,
+                    size: 16, color: context.adaptiveTextSecondary),
               ],
             ),
           ),
@@ -249,14 +440,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF7F3),
+              color: context.isDarkMode
+                  ? AppColors.darkPrimaryContainer.withValues(alpha: 0.45)
+                  : const Color(0xFFEFF7F3),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.info_outline,
-                    size: 15, color: AppColors.primary),
+                Icon(Icons.info_outline,
+                    size: 15, color: context.adaptivePrimary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -264,7 +457,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     children: [
                       Text('${p.username}@student.unand.ac.id',
                           style: text.labelSmall?.copyWith(
-                              color: AppColors.primary,
+                              color: context.adaptivePrimary,
                               fontWeight: FontWeight.w600)),
                       const SizedBox(height: 2),
                       Text(
@@ -272,7 +465,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         'Hubungi bagian akademik fakultas untuk pembaruan '
                         'program studi.',
                         style: text.labelSmall
-                            ?.copyWith(color: AppColors.textSecondary),
+                            ?.copyWith(color: context.adaptiveTextSecondary),
                       ),
                     ],
                   ),
@@ -289,9 +482,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           TextField(
             controller: _linkedinCtrl,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               prefixIcon:
-                  Icon(Icons.link, size: 18, color: AppColors.primary),
+                  Icon(Icons.link, size: 18, color: context.adaptivePrimary),
               hintText: 'linkedin.com/in/username',
             ),
           ),
@@ -316,7 +509,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     Text(
                       'Tahun masuk hanya akan terlihat oleh rekan seangkatan dan dosen.',
                       style: text.bodySmall
-                          ?.copyWith(color: AppColors.textSecondary),
+                          ?.copyWith(color: context.adaptiveTextSecondary),
                     ),
                   ],
                 ),
@@ -324,7 +517,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const SizedBox(width: 12),
               Switch(
                 value: _hideYear,
-                activeThumbColor: AppColors.primary,
+                activeThumbColor: context.adaptiveOnPrimary,
+                activeTrackColor: context.adaptivePrimary,
                 onChanged: (v) => setState(() => _hideYear = v),
               ),
             ],
@@ -338,16 +532,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.surfaceAlt,
+                color: context.adaptiveSurfaceAlt,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     radius: 18,
-                    backgroundColor: AppColors.primaryLight,
+                    backgroundColor: context.adaptivePrimaryContainer,
                     child: Icon(Icons.shield_outlined,
-                        size: 18, color: AppColors.primary),
+                        size: 18, color: context.adaptivePrimary),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -360,13 +554,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         Text(
                           'Gunakan nama serta foto profil yang sopan sesuai etika kampus.',
                           style: text.bodySmall?.copyWith(
-                              color: AppColors.textSecondary),
+                              color: context.adaptiveTextSecondary),
                         ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right,
-                      color: AppColors.textSecondary),
+                  Icon(Icons.chevron_right,
+                      color: context.adaptiveTextSecondary),
                 ],
               ),
             ),
@@ -379,17 +573,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             height: 50,
             child: FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: context.adaptivePrimary,
+                foregroundColor: context.adaptiveOnPrimary,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12)),
               ),
               onPressed: _saving ? null : _simpan,
               icon: _saving
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white))
+                          strokeWidth: 2,
+                          color: context.adaptiveOnPrimary))
                   : const Icon(Icons.save_outlined, size: 18),
               label:
                   Text(_saving ? 'Menyimpan...' : 'Simpan Perubahan',
@@ -401,8 +597,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           Center(
             child: TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Batalkan',
-                  style: TextStyle(color: AppColors.textSecondary)),
+              child: Text('Batalkan',
+                  style: TextStyle(color: context.adaptiveTextSecondary)),
             ),
           ),
         ],
@@ -426,7 +622,7 @@ class _SectionLabel extends StatelessWidget {
       children: [
         Text(label,
             style: text.labelSmall?.copyWith(
-                color: AppColors.textSecondary,
+                color: context.adaptiveTextSecondary,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.4)),
         if (trailing != null) ...[const Spacer(), trailing!],
@@ -440,6 +636,6 @@ class _SectionDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Divider(color: AppColors.divider, thickness: 1, height: 1);
+    return Divider(color: context.adaptiveBorder, thickness: 1, height: 1);
   }
 }

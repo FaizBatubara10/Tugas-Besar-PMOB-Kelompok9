@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 import 'package:unand_space/theme/app_text_styles.dart';
 import 'package:unand_space/utils/image_source.dart';
@@ -35,11 +35,11 @@ class CoverIconPicker extends StatelessWidget {
           child: AspectRatio(
             aspectRatio: AppSpacing.coverAspectRatio,
             child: Material(
-              color: AppColors.surfaceTint,
+              color: context.adaptiveSurfaceAlt,
               clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-                side: const BorderSide(color: AppColors.outline),
+                side: BorderSide(color: context.adaptiveBorder),
               ),
               child: InkWell(
                 onTap: onPickCover,
@@ -49,13 +49,13 @@ class CoverIconPicker extends StatelessWidget {
                     if (cover != null)
                       Image(image: cover, fit: BoxFit.cover)
                     else
-                      const Center(
+                      Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
                               Icons.add_photo_alternate_outlined,
-                              color: AppColors.primary,
+                              color: context.adaptivePrimary,
                               size: 32,
                             ),
                             SizedBox(height: AppSpacing.sm),
@@ -65,7 +65,7 @@ class CoverIconPicker extends StatelessWidget {
                             ),
                             Text(
                               'Rasio 16:9 disarankan (Maks 5 MB)',
-                              style: AppTextStyles.helper,
+                              style: AppTextStyles.helper(context),
                             ),
                           ],
                         ),
@@ -75,16 +75,16 @@ class CoverIconPicker extends StatelessWidget {
                         right: AppSpacing.md,
                         bottom: AppSpacing.md,
                         child: Chip(
-                          avatar: const Icon(
+                          avatar: Icon(
                             Icons.photo_camera_outlined,
                             size: 16,
-                            color: AppColors.primary,
+                            color: context.adaptivePrimary,
                           ),
                           label: const Text(
                             'Ganti Sampul',
                             style: TextStyle(fontWeight: FontWeight.w600),
                           ),
-                          backgroundColor: AppColors.surface,
+                          backgroundColor: context.adaptiveSurface,
                           side: BorderSide.none,
                         ),
                       ),
@@ -104,18 +104,18 @@ class CoverIconPicker extends StatelessWidget {
                 width: AppSpacing.iconAvatar,
                 height: AppSpacing.iconAvatar,
                 child: Material(
-                  color: AppColors.chip,
-                  shape: const CircleBorder(
-                    side: BorderSide(color: AppColors.surface, width: 3),
+                  color: context.adaptiveSurfaceAlt,
+                  shape: CircleBorder(
+                    side: BorderSide(color: context.adaptiveSurface, width: 3),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: icon == null
                       ? InkWell(
                           onTap: onPickIcon,
-                          child: const Center(
+                          child: Center(
                             child: Icon(
                               Icons.groups,
-                              color: AppColors.primary,
+                              color: context.adaptivePrimary,
                               size: 36,
                             ),
                           ),
@@ -127,17 +127,17 @@ class CoverIconPicker extends StatelessWidget {
                         ),
                 ),
               ),
-              const Positioned(
+              Positioned(
                 right: 0,
                 bottom: 0,
                 child: IgnorePointer(
                   child: CircleAvatar(
                     radius: 14,
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: context.adaptivePrimary,
                     child: Icon(
                       Icons.photo_camera,
                       size: 14,
-                      color: AppColors.onPrimary,
+                      color: context.adaptiveOnPrimary,
                     ),
                   ),
                 ),

@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:unand_space/theme/app_colors.dart';
 import 'package:unand_space/theme/app_spacing.dart';
-import 'package:unand_space/theme/app_text_styles.dart';
 
-OutlineInputBorder _border(Color c) => OutlineInputBorder(
+OutlineInputBorder _border(Color color) => OutlineInputBorder(
   borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-  borderSide: BorderSide(color: c),
+  borderSide: BorderSide(color: color),
 );
 
 class CommunityTextField extends StatelessWidget {
@@ -39,7 +37,19 @@ class CommunityTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final hasError = errorText != null;
+
+    final borderColor = theme.dividerColor;
+    final labelStyle = theme.textTheme.titleSmall?.copyWith(
+      color: colors.onSurface,
+      fontWeight: FontWeight.w600,
+    );
+    final helperStyle = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -49,25 +59,25 @@ class CommunityTextField extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   text: label,
-                  style: AppTextStyles.fieldLabel,
+                  style: labelStyle,
                   children: [
                     if (required)
-                      const TextSpan(
+                      TextSpan(
                         text: ' *',
-                        style: TextStyle(color: AppColors.error),
+                        style: TextStyle(color: colors.error),
                       ),
                   ],
                 ),
               ),
             ),
             if (trailing != null)
-              Text(trailing!, style: AppTextStyles.helper)
+              Text(trailing!, style: helperStyle)
             else
               ListenableBuilder(
                 listenable: controller,
-                builder: (_, _) => Text(
+                builder: (context, _) => Text(
                   '${controller.text.length}/$maxLength',
-                  style: AppTextStyles.helper,
+                  style: helperStyle,
                 ),
               ),
           ],
@@ -78,46 +88,52 @@ class CommunityTextField extends StatelessWidget {
           onChanged: onChanged,
           minLines: minLines,
           maxLines: maxLines,
-          style: AppTextStyles.input,
+          style: theme.textTheme.bodyLarge?.copyWith(color: colors.onSurface),
           inputFormatters: [LengthLimitingTextInputFormatter(maxLength)],
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: AppTextStyles.hint,
+            hintStyle: theme.textTheme.bodyLarge?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
             filled: true,
-            fillColor: hasError
-                ? AppColors.errorSurface
-                : AppColors.surfaceTint,
+            fillColor: theme.brightness == Brightness.dark
+                ? const Color(0xFF1A1A1A)
+                : colors.surface,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
             suffixIcon: hasError
-                ? const Icon(Icons.error_outline, color: AppColors.error)
+                ? Icon(Icons.error_outline, color: colors.error)
                 : null,
-            border: _border(AppColors.outline),
-            enabledBorder: _border(
-              hasError ? AppColors.error : AppColors.outline,
-            ),
-            focusedBorder: _border(
-              hasError ? AppColors.error : AppColors.primary,
-            ),
+            border: _border(borderColor),
+            enabledBorder: _border(hasError ? colors.error : borderColor),
+            focusedBorder: _border(hasError ? colors.error : colors.primary),
           ),
         ),
         if (hasError)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.xs),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.info_outline,
-                  size: 16,
-                  color: AppColors.error,
-                ),
+                Icon(Icons.info_outline, size: 16, color: colors.error),
                 const SizedBox(width: AppSpacing.xs),
-                Expanded(child: Text(errorText!, style: AppTextStyles.error)),
+                Expanded(
+                  child: Text(
+                    errorText!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.error,
+                    ),
+                  ),
+                ),
               ],
             ),
           )
         else if (helper != null)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.xs),
-            child: Text(helper!, style: AppTextStyles.helper),
+            child: Text(helper!, style: helperStyle),
           ),
       ],
     );

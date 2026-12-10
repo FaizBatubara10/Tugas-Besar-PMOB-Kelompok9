@@ -1,5 +1,7 @@
 // Paket Flutter Material (widget UI)
 import 'package:flutter/material.dart';
+// Provider untuk membaca daftar konten yang disembunyikan
+import 'package:provider/provider.dart';
 
 // Model laporan (digunakan untuk hasil dari showReportFlow)
 import '../models/report.dart';
@@ -9,6 +11,8 @@ import '../models/report_target.dart';
 import '../screens/my_reports_screen.dart';
 // Form laporan yang dibuka saat pengguna menekan "Laporkan"
 import '../screens/report_form_screen.dart';
+// Daftar utas & komentar yang disembunyikan
+import '../viewmodels/hidden_content_view_model.dart';
 
 // =============================================================================
 // INPUT / EVENT (FR-04): Tombol titik tiga (⋮) yang memulai workflow laporan.
@@ -88,10 +92,14 @@ class ReportMenuButton extends StatelessWidget {
 ///   1. NAVIGATION: kirim [target] ke ReportFormScreen.
 ///   2. Tunggu hasil dari form (Report jika berhasil, null jika dibatalkan).
 ///   3. FEEDBACK: snackbar "Laporan berhasil dikirim" di layar pemanggil.
-Future<void> showReportFlow(BuildContext context, ReportTarget target) async {
+Future<Report?> showReportFlow(
+  BuildContext context,
+  ReportTarget target,
+) async {
   // Ambil dulu sebelum await, supaya tidak memakai context sesudah jeda async.
   final NavigatorState navigator = Navigator.of(context);
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final HiddenContentViewModel hidden = context.read<HiddenContentViewModel>();
 
   // Debug log untuk melacak alur (hanya muncul di mode debug)
   debugPrint('[Laporkan] kirim ke form  -> $target');
@@ -106,11 +114,18 @@ Future<void> showReportFlow(BuildContext context, ReportTarget target) async {
   if (report == null) {
     // Pengguna menutup form tanpa mengirim laporan
     debugPrint('[Laporkan] form ditutup tanpa mengirim laporan');
-    return;
+    return null;
   }
 
   // Debug log hasil laporan yang diterima dari form
   debugPrint('[Laporkan] hasil dari form <- ${report.toJson()}');
+
+  // Apakah konten yang dilaporkan ikut disembunyikan dari layar sukses?
+  final String? parentThreadId = target.threadId;
+  final bool nowHidden = target.type == ReportTargetType.thread
+      ? hidden.isThreadHidden(target.id)
+      : parentThreadId != null &&
+          hidden.isCommentHidden(parentThreadId, target.id);
 
   // FEEDBACK: Tampilkan snackbar "Laporan berhasil dikirim"
   // dengan aksi "Lihat" yang membuka layar "Laporan Saya"
@@ -118,9 +133,32 @@ Future<void> showReportFlow(BuildContext context, ReportTarget target) async {
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: const Text('Laporan berhasil dikirim'),
+        content: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                nowHidden
+                    ? 'Laporan terkirim dan konten disembunyikan'
+                    : 'Laporan berhasil dikirim',
+              ),
+            ),
+            if (nowHidden)
+              TextButton(
+                onPressed: () {
+                  // Urungkan penyembunyian konten yang baru dilaporkan.
+                  if (target.type == ReportTargetType.thread) {
+                    hidden.unhideThread(target.id);
+                  } else if (parentThreadId != null) {
+                    hidden.unhideComment(parentThreadId, target.id);
+                  }
+                  messenger.hideCurrentSnackBar();
+                },
+                child: const Text('Urungkan'),
+              ),
+          ],
+        ),
         behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
+        duration: const Duration(seconds: 5),
         action: SnackBarAction(
           label: 'Lihat',
           onPressed: () {
@@ -133,4 +171,5 @@ Future<void> showReportFlow(BuildContext context, ReportTarget target) async {
         ),
       ),
     );
+  return report;
 }

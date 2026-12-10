@@ -2,12 +2,16 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 import '../models/attachments.dart';
+import '../models/community.dart';
 import '../models/thread_post.dart';
 import '../models/user_profile.dart';
+import '../repositories/community_repository.dart';
 import '../theme/app_theme.dart';
 import '../utils/validators.dart';
+import '../viewmodels/community_membership_view_model.dart';
 import '../viewmodels/create_thread_view_model.dart';
 import '../widgets/thread_attachments_section.dart';
 import '../widgets/thread_composer_toolbar.dart';
@@ -18,10 +22,12 @@ class CreateThreadScreen extends StatefulWidget {
   // DATA DITERIMA dari HomeScreen lewat arguments
   final UserProfile author;
   final ThreadPost? editingThread;
+  final String initialCommunity;
   const CreateThreadScreen({
     super.key,
     required this.author,
     this.editingThread,
+    this.initialCommunity = 'Umum',
   });
 
   @override
@@ -32,10 +38,14 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
   static const int _maxTopics = CreateThreadViewModel.maxTopics;
   static const int _maxContent = CreateThreadViewModel.maxContent;
 
-  final _formKey = GlobalKey<FormState>();
-  late final CreateThreadViewModel _viewModel = CreateThreadViewModel(
+  GlobalKey<FormState>? _fk;
+  GlobalKey<FormState> get _formKey => _fk ??= GlobalKey<FormState>();
+
+  CreateThreadViewModel? _vm;
+  CreateThreadViewModel get _viewModel => _vm ??= CreateThreadViewModel(
     author: widget.author,
     editingThread: widget.editingThread,
+    initialCommunity: widget.initialCommunity,
   );
 
   TextEditingController get _titleController => _viewModel.titleController;
@@ -51,7 +61,7 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
 
   @override
   void dispose() {
-    _viewModel.dispose();
+    _vm?.dispose();
     super.dispose();
   }
 
@@ -224,9 +234,119 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
     );
   }
 
+  Future<void> _pickCommunity() async {
+    FocusScope.of(context).unfocus();
+    final repo = context.read<CommunityRepository>();
+    final membershipVM = context.read<CommunityMembershipViewModel>();
+    List<Community> myCommunities = const [];
+    try {
+      final all = await repo.list();
+      // Hanya tampilkan komunitas yang diikuti (member), dimoderasi (moderator),
+      // atau dibuat sendiri (creator).
+      myCommunities = membershipVM.memberOf(all);
+    } catch (_) {}
+    if (!mounted) return;
+
+    String roleLabel(Community c) {
+      switch (c.myRole) {
+        case CommunityRole.creator:
+          return 'Pembuat Komunitas • ${c.category.label}';
+        case CommunityRole.moderator:
+          return 'Moderator • ${c.category.label}';
+        case CommunityRole.guest:
+          return 'Anggota • ${c.category.label}';
+      }
+    }
+
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) {
+        final current = _viewModel.community;
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 4, 20, 4),
+                child: Text(
+                  'Pilih Tujuan Utas',
+                  style: TextStyle(
+                    fontSize: AppTypography.pageTitle,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Text(
+                  'Hanya menampilkan komunitas yang Anda ikuti atau kelola.',
+                  style: TextStyle(
+                    fontSize: AppTypography.caption,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    ListTile(
+                      leading: const CircleAvatar(
+                        backgroundColor: AppColors.avatarBg,
+                        child: Icon(Icons.public, color: AppColors.primary, size: 20),
+                      ),
+                      title: const Text(
+                        'Umum',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: const Text('Tampil di beranda umum tanpa komunitas tertentu'),
+                      trailing: current.toLowerCase() == 'umum'
+                          ? const Icon(Icons.check_circle, color: AppColors.primary)
+                          : null,
+                      onTap: () => Navigator.pop(sheetCtx, 'Umum'),
+                    ),
+                    for (final c in myCommunities)
+                      ListTile(
+                        leading: const CircleAvatar(
+                          backgroundColor: AppColors.avatarBg,
+                          child: Icon(Icons.groups_outlined, color: AppColors.primary, size: 20),
+                        ),
+                        title: Text(
+                          c.name,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          roleLabel(c),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: current.toLowerCase() == c.name.toLowerCase()
+                            ? const Icon(Icons.check_circle, color: AppColors.primary)
+                            : null,
+                        onTap: () => Navigator.pop(sheetCtx, c.name),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (selected != null && mounted) {
+      _viewModel.setCommunity(selected);
+    }
+  }
+
   /// Menampilkan data pengguna yang DITERIMA dari route (UserProfile):
-  /// Nama penulis dan label "FTI • Unand".
+  /// Nama penulis, label kampus, serta pilihan Tujuan Utas (Umum / Komunitas).
   Widget _buildAuthorRow() {
+    final targetCommunity = _viewModel.community;
+    final isGeneral = targetCommunity.toLowerCase() == 'umum';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
@@ -244,27 +364,75 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.author.name,
-                style: const TextStyle(
-                  fontSize: AppTypography.body,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textDark,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.author.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: AppTypography.body,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textDark,
+                  ),
                 ),
-              ),
-              Text(
-                widget.author.campusLabel,
-                style: const TextStyle(
-                  fontSize: AppTypography.caption,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textMuted,
+                Text(
+                  widget.author.campusLabel,
+                  style: const TextStyle(
+                    fontSize: AppTypography.caption,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textMuted,
+                  ),
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: _isSubmitting || _viewModel.isEditing ? null : _pickCommunity,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 175),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(20),
               ),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isGeneral ? Icons.public : Icons.groups_outlined,
+                    size: 15,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      targetCommunity,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: AppTypography.caption,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  if (!_viewModel.isEditing) ...[
+                    const SizedBox(width: 2),
+                    const Icon(
+                      Icons.keyboard_arrow_down,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -326,7 +494,7 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
               fontWeight: FontWeight.w700,
               fontSize: AppTypography.caption,
             ),
-            backgroundColor: Colors.white,
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             shape: const StadiumBorder(),
             side: const BorderSide(color: AppColors.border),
             onPressed: _isSubmitting ? null : _addTopic,

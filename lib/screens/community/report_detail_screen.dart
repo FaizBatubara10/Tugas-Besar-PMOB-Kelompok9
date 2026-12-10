@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/models/report.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 import 'package:unand_space/theme/app_text_styles.dart';
 import 'package:unand_space/utils/format.dart';
@@ -82,17 +82,17 @@ class ReportDetailScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.adaptiveBackground,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: context.adaptiveSurface,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 1,
         titleSpacing: 0,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Detail Laporan', style: AppTextStyles.appBarTitle),
-            Text('Moderasi UnandSpace', style: AppTextStyles.helper),
+            Text('Moderasi UnandSpace', style: AppTextStyles.helper(context)),
           ],
         ),
         actions: [
@@ -105,15 +105,15 @@ class ReportDetailScreen extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF1F6),
+                  color: context.adaptiveSurfaceAlt,
                   borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
                 ),
                 child: Text(
                   r.displayCode,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
+                    color: context.adaptiveTextSecondary,
                   ),
                 ),
               ),
@@ -145,12 +145,12 @@ class ReportDetailScreen extends StatelessWidget {
                                   '• Komunitas $communityName',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.helper,
+                                  style: AppTextStyles.helper(context),
                                 ),
                               ),
                               Text(
                                 timeAgo(r.createdAt),
-                                style: AppTextStyles.helper,
+                                style: AppTextStyles.helper(context),
                               ),
                             ],
                           ),
@@ -188,9 +188,9 @@ class _Card extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        border: Border.all(color: AppColors.outline),
+        border: Border.all(color: context.adaptiveBorder),
       ),
       child: child,
     );
@@ -210,9 +210,9 @@ class _ContentCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'KONTEN YANG DILAPORKAN',
-                style: AppTextStyles.sectionCaps,
+                style: AppTextStyles.sectionCaps(context),
               ),
               const Spacer(),
               ContentTypeChip(type: report.targetType),
@@ -222,8 +222,8 @@ class _ContentCard extends StatelessWidget {
           Row(
             children: [
               CircleAvatar(
-                backgroundColor: AppColors.chip,
-                foregroundColor: AppColors.primary,
+                backgroundColor: context.adaptiveSurfaceAlt,
+                foregroundColor: context.adaptivePrimary,
                 child: Text(
                   initialsOf(report.targetAuthorName),
                   style: const TextStyle(fontWeight: FontWeight.w800),
@@ -239,7 +239,7 @@ class _ContentCard extends StatelessWidget {
                       report.targetPostedAt == null
                           ? 'Waktu posting tidak tersedia'
                           : 'Diposting ${timeAgo(report.targetPostedAt!)}',
-                      style: AppTextStyles.helper,
+                      style: AppTextStyles.helper(context),
                     ),
                   ],
                 ),
@@ -252,10 +252,10 @@ class _ContentCard extends StatelessWidget {
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(AppSpacing.lg),
-              decoration: const BoxDecoration(
-                color: AppColors.surfaceTint,
+              decoration: BoxDecoration(
+                color: context.adaptiveSurfaceAlt,
                 border: Border(
-                  left: BorderSide(color: AppColors.primary, width: 4),
+                  left: BorderSide(color: context.adaptivePrimary, width: 4),
                 ),
               ),
               child: Text(
@@ -265,27 +265,27 @@ class _ContentCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          const Divider(height: 1, color: AppColors.outline),
+          Divider(height: 1, color: context.adaptiveBorder),
           const SizedBox(height: AppSpacing.md),
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.arrow_upward,
                 size: 16,
-                color: AppColors.textSecondary,
+                color: context.adaptiveTextSecondary,
               ),
               const SizedBox(width: 4),
-              Text('${report.upvotes} upvote', style: AppTextStyles.helper),
+              Text('${report.upvotes} upvote', style: AppTextStyles.helper(context)),
               const SizedBox(width: AppSpacing.lg),
-              const Icon(
+              Icon(
                 Icons.chat_bubble_outline,
                 size: 16,
-                color: AppColors.textSecondary,
+                color: context.adaptiveTextSecondary,
               ),
               const SizedBox(width: 4),
               Text(
                 '${report.commentCount} komentar',
-                style: AppTextStyles.helper,
+                style: AppTextStyles.helper(context),
               ),
             ],
           ),
@@ -306,15 +306,15 @@ class _ReasonCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('ALASAN PELAPORAN', style: AppTextStyles.sectionCaps),
+          Text('ALASAN PELAPORAN', style: AppTextStyles.sectionCaps(context)),
           const SizedBox(height: AppSpacing.md),
           ReasonChip(reason: report.reason),
           const SizedBox(height: AppSpacing.md),
           Text(report.reason.label, style: AppTextStyles.fieldLabel),
           const SizedBox(height: AppSpacing.xs),
-          Text(report.reason.description, style: AppTextStyles.helper),
+          Text(report.reason.description, style: AppTextStyles.helper(context)),
           const SizedBox(height: AppSpacing.md),
-          const Divider(height: 1, color: AppColors.outline),
+          Divider(height: 1, color: context.adaptiveBorder),
           const SizedBox(height: AppSpacing.md),
           const Text('Keterangan pelapor:', style: AppTextStyles.fieldLabel),
           const SizedBox(height: AppSpacing.sm),
@@ -322,24 +322,24 @@ class _ReasonCard extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(AppSpacing.lg),
             decoration: BoxDecoration(
-              color: AppColors.surfaceTint,
+              color: context.adaptiveSurfaceAlt,
               borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-              border: Border.all(color: AppColors.outline),
+              border: Border.all(color: context.adaptiveBorder),
             ),
             child: Text(
               '“${(report.description?.trim().isNotEmpty ?? false) ? report.description : 'Pelapor tidak menambahkan keterangan.'}”',
-              style: AppTextStyles.body.copyWith(fontStyle: FontStyle.italic),
+              style: AppTextStyles.body(context).copyWith(fontStyle: FontStyle.italic),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          const Row(
+          Row(
             children: [
-              Icon(Icons.shield_outlined, size: 16, color: AppColors.textHint),
+              Icon(Icons.shield_outlined, size: 16, color: context.adaptiveTextHint),
               SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   'Identitas pelapor bersifat anonim & terlindungi sistem.',
-                  style: AppTextStyles.helper,
+                  style: AppTextStyles.helper(context),
                 ),
               ),
             ],
@@ -369,17 +369,17 @@ class _ActionBar extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.outline)),
+      decoration: BoxDecoration(
+        color: context.adaptiveSurface,
+        border: Border(top: BorderSide(color: context.adaptiveBorder)),
       ),
       child: pending
           ? Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'Tolak: konten tetap tampil • Hapus: konten dihapus permanen',
-                  style: AppTextStyles.helper,
+                  style: AppTextStyles.helper(context),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -391,9 +391,9 @@ class _ActionBar extends StatelessWidget {
                         icon: const Icon(Icons.close, size: 18),
                         label: const Text('Tolak', style: AppTextStyles.button),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          side: const BorderSide(
-                            color: AppColors.primary,
+                          foregroundColor: context.adaptivePrimary,
+                          side: BorderSide(
+                            color: context.adaptivePrimary,
                             width: 1.5,
                           ),
                           padding: const EdgeInsets.symmetric(
@@ -412,12 +412,12 @@ class _ActionBar extends StatelessWidget {
                       child: FilledButton.icon(
                         onPressed: busy ? null : onDelete,
                         icon: busy
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: AppColors.onPrimary,
+                                  color: context.adaptiveOnPrimary,
                                 ),
                               )
                             : const Icon(Icons.delete_outline, size: 18),
@@ -426,7 +426,7 @@ class _ActionBar extends StatelessWidget {
                           style: AppTextStyles.button,
                         ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.error,
+                          backgroundColor: context.adaptiveError,
                           padding: const EdgeInsets.symmetric(
                             vertical: AppSpacing.lg,
                           ),
@@ -447,9 +447,9 @@ class _ActionBar extends StatelessWidget {
               children: [
                 ReportStatusBadge(status: report.status),
                 const SizedBox(width: AppSpacing.sm),
-                const Text(
+                Text(
                   'Laporan ini sudah diproses',
-                  style: AppTextStyles.helper,
+                  style: AppTextStyles.helper(context),
                 ),
               ],
             ),

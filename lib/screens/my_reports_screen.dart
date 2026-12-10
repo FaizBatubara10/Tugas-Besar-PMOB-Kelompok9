@@ -1,11 +1,12 @@
-import 'package:flutter/material.dart'; 
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/report.dart';
-import '../models/report_target.dart';
-import '../viewmodels/my_reports_view_model.dart';
-import '../theme/faiz_theme.dart';
+import '../theme/app_theme.dart';
 import '../theme/report_status_style.dart';
 import '../utils/time_ago.dart';
+import '../viewmodels/my_reports_view_model.dart';
+import '../widgets/report_timeline.dart';
+import 'my_report_detail_screen.dart';
 
 class MyReportsScreen extends StatefulWidget {
   const MyReportsScreen({super.key});
@@ -28,159 +29,349 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
   Widget build(BuildContext context) =>
       FaizThemed(child: Builder(builder: _buildThemed));
 
+  void _showPrivacyInfo(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext ctx) {
+        final TextTheme text = Theme.of(ctx).textTheme;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Icon(Icons.lock_outline, color: ctx.adaptivePrimary),
+                  const SizedBox(width: 8),
+                  Text('Kerahasiaan terjamin',
+                      style: text.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Identitas Anda sebagai pelapor selalu dienkripsi dan '
+                'dirahasiakan demi keamanan dan kenyamanan bersama seluruh '
+                'civitas akademika Universitas Andalas.',
+                style: text.bodyMedium
+                    ?.copyWith(color: ctx.adaptiveTextSecondary),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildThemed(BuildContext context) {
     final MyReportsViewModel state = context.watch<MyReportsViewModel>();
-    final TextTheme text = Theme.of(context).textTheme;
-
     final List<Report> shown = state.filteredReports;
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const Text('Status Laporan'),
-            Text('UnandSpace',
-                style: text.bodySmall?.copyWith(
-                    color: AppColors.primary, fontWeight: FontWeight.w600)),
-          ],
-        ),
+        title: const Text('Laporan saya'),
+        actions: <Widget>[
+          IconButton(
+            tooltip: 'Tentang kerahasiaan',
+            icon: const Icon(Icons.info_outline),
+            onPressed: () => _showPrivacyInfo(context),
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text('Laporan Saya',
-                      style: text.titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w700)),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text('● ${state.reports.length} Laporan',
-                      style: text.labelMedium?.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700)),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text('Pantau status dan tindak lanjut laporan moderasi Anda',
-                style: text.bodyMedium
-                    ?.copyWith(color: AppColors.textSecondary)),
-          ),
-          // Tab filter status laporan (scroll horizontal)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: <Widget>[
-                // Tab "Semua": tampilkan semua laporan tanpa filter
-                _Tab('Semua', null, state.selectedStatus == null,
-                    () => state.selectStatus(null)),
-                // Tab "Menunggu": filter laporan dengan status Menunggu
-                _Tab('Menunggu Ditinjau', state.countOf(ReportStatus.menunggu),
-                    state.selectedStatus == ReportStatus.menunggu,
-                    () => state.selectStatus(ReportStatus.menunggu)),
-                // Tab "Diproses": filter laporan dengan status Diproses
-                _Tab('Diproses', state.countOf(ReportStatus.diproses),
-                    state.selectedStatus == ReportStatus.diproses,
-                    () => state.selectStatus(ReportStatus.diproses)),
-                // Tab "Ditolak": filter laporan dengan status Ditolak
-                _Tab('Ditolak', state.countOf(ReportStatus.ditolak),
-                    state.selectedStatus == ReportStatus.ditolak,
-                    () => state.selectStatus(ReportStatus.ditolak)),
-              ],
-            ),
-          ),
-          // Konten utama: spinner / error / daftar laporan
+          _FilterBar(state: state),
           Expanded(child: _body(state, shown)),
         ],
       ),
     );
   }
 
-  // Menentukan konten yang ditampilkan berdasarkan state provider
   Widget _body(MyReportsViewModel state, List<Report> shown) {
-    // STATE: Sedang memuat data
     if (state.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    // STATE: Gagal memuat (koneksi error, dll)
     if (state.error != null) {
       return _Message(
-        icon: Icons.wifi_off,
+        icon: Icons.wifi_off_rounded,
+        title: 'Laporan belum bisa dimuat',
         text: state.error!,
-        // FEEDBACK: Tombol "Coba lagi" untuk memuat ulang
         action:
             FilledButton(onPressed: state.load, child: const Text('Coba lagi')),
       );
     }
-    // STATE: Tidak ada laporan yang cocok dengan filter
     if (shown.isEmpty) {
-      return const _Message(
-        icon: Icons.flag_outlined,
-        text: 'Belum ada laporan.\nLaporan yang kamu kirim akan muncul di sini.',
+      final bool filtered = state.selectedStatus != null;
+      return _Message(
+        icon: Icons.shield_outlined,
+        title: filtered ? 'Tidak ada laporan di sini' : 'Belum ada laporan',
+        text: filtered
+            ? 'Coba pilih filter lain untuk melihat laporan Anda.'
+            : 'Laporan yang Anda kirim akan muncul di sini beserta '
+                'perkembangan statusnya.',
+        footer: const _PrivacyLine(),
       );
     }
-    // STATE: Daftar laporan berhasil dimuat
-    return ListView.separated(
+
+    // Kelompokkan per waktu: Hari ini, Minggu ini, Lebih lama.
+    final List<Report> sorted = List<Report>.of(shown)
+      ..sort((Report a, Report b) => b.createdAt.compareTo(a.createdAt));
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+
+    String groupOf(Report r) {
+      final DateTime d =
+          DateTime(r.createdAt.year, r.createdAt.month, r.createdAt.day);
+      final int diff = today.difference(d).inDays;
+      if (diff <= 0) return 'HARI INI';
+      if (diff < 7) return 'MINGGU INI';
+      return 'LEBIH LAMA';
+    }
+
+    final List<Object> items = <Object>[];
+    String? lastGroup;
+    for (final Report r in sorted) {
+      final String g = groupOf(r);
+      if (g != lastGroup) {
+        items.add(g);
+        lastGroup = g;
+      }
+      items.add(r);
+    }
+    items.add(const _PrivacyLine());
+
+    return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      itemCount: shown.length + 1, // +1: kartu "Kerahasiaan Terjamin"
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      // Tampilkan item laporan atau kartu privasi di akhir daftar
-      itemBuilder: (_, int i) => i < shown.length
-          ? _ReportItem(report: shown[i])
-          : const _PrivacyCard(),
+      itemCount: items.length,
+      itemBuilder: (_, int i) {
+        final Object item = items[i];
+        if (item is String) {
+          return Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 4 : 16, bottom: 8),
+            child: Text(item,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: context.adaptiveTextSecondary,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6)),
+          );
+        }
+        if (item is Report) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _ReportItem(report: item),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: item as Widget,
+        );
+      },
     );
   }
 }
 
-class _Tab extends StatelessWidget {
-  const _Tab(this.label, this.badge, this.active, this.onTap);
+// -----------------------------------------------------------------------------
+// Filter: chip yang bisa digeser, dengan fade di tepi kanan.
+// -----------------------------------------------------------------------------
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({required this.state});
+
+  final MyReportsViewModel state;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (Rect r) => const LinearGradient(
+        colors: <Color>[Colors.black, Colors.black, Colors.transparent],
+        stops: <double>[0, 0.88, 1],
+      ).createShader(r),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 8, 24, 8),
+        child: Row(
+          children: <Widget>[
+            _FilterChip('Semua', state.reports.length,
+                state.selectedStatus == null, () => state.selectStatus(null)),
+            for (final ReportStatus s in ReportStatus.values)
+              _FilterChip(
+                s == ReportStatus.menunggu ? 'Menunggu' : s.reporterLabel,
+                state.countOf(s),
+                state.selectedStatus == s,
+                () => state.selectStatus(s),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip(this.label, this.count, this.active, this.onTap);
 
   final String label;
-  final int? badge;
+  final int count;
   final bool active;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final Color fg =
+        active ? context.adaptiveOnPrimary : context.adaptiveTextPrimary;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(24),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: active ? AppColors.primary : Colors.white,
-            borderRadius: BorderRadius.circular(24),
+      child: Material(
+        color: active ? context.adaptivePrimary : context.adaptiveSurface,
+        shape: StadiumBorder(
+          side: BorderSide(
+              color: active ? context.adaptivePrimary : context.adaptiveBorder),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(label,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600, fontSize: 13, color: fg)),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? Colors.white.withValues(alpha: 0.2)
+                          : context.adaptiveSurfaceAlt,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text('$count',
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: active
+                                ? fg
+                                : context.adaptiveTextSecondary)),
+                  ),
+                ],
+              ),
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Kartu laporan: ikon alasan | judul + waktu | konteks | chip status | progres.
+// -----------------------------------------------------------------------------
+class _ReportItem extends StatelessWidget {
+  const _ReportItem({required this.report});
+
+  final Report report;
+
+  String get _context {
+    final String where = report.targetCommunityName ??
+        '${report.targetType.label} oleh ${report.targetAuthorName}';
+    return '$where · "${report.targetExcerpt}"';
+  }
+
+  String get _time {
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime d = DateTime(
+        report.createdAt.year, report.createdAt.month, report.createdAt.day);
+    final int diff = today.difference(d).inDays;
+    if (diff <= 0) return timeAgo(report.createdAt);
+    if (diff == 1) return 'Kemarin';
+    return formatReportDay(report.createdAt);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final ReportStatus s = report.status;
+    final String? note = s.outcomeNote;
+
+    return Material(
+      color: context.adaptiveSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: context.adaptiveBorder),
+      ),
+      child: InkWell(
+        customBorder:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+              builder: (_) => MyReportDetailScreen(report: report)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(label,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: active ? Colors.white : AppColors.textSecondary)),
-              if (badge != null) ...<Widget>[
-                const SizedBox(width: 6),
-                Text('$badge',
-                    style: TextStyle(
-                        fontSize: 12,
-                        color:
-                            active ? Colors.white : AppColors.textSecondary)),
-              ],
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: s.bgOf(context),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(report.reason.icon, size: 20, color: s.fgOf(context)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            report.reason.shortLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(_time,
+                            style: text.bodySmall?.copyWith(
+                                color: context.adaptiveTextSecondary)),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _context,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall
+                          ?.copyWith(color: context.adaptiveTextSecondary),
+                    ),
+                    const SizedBox(height: 8),
+                    StatusChip(status: s),
+                    if (note != null) ...<Widget>[
+                      const SizedBox(height: 6),
+                      Text(note,
+                          style: text.bodySmall?.copyWith(
+                              color: context.adaptiveTextSecondary)),
+                    ],
+                    const SizedBox(height: 10),
+                    ReportProgressBar(status: s),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -189,195 +380,27 @@ class _Tab extends StatelessWidget {
   }
 }
 
-class _ReportItem extends StatelessWidget {
-  const _ReportItem({required this.report});
-
-  final Report report;
-
-  String get _sourceLabel {
-    final String? community = report.targetCommunityName;
-    if (report.targetType == ReportTargetType.thread && community != null) {
-      return 'Utas di $community';
-    }
-    return '${report.targetType.label} oleh ${report.targetAuthorName}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final TextTheme text = Theme.of(context).textTheme;
-
-    return Card(
-      elevation: 4,
-      shadowColor: Colors.black.withValues(alpha: 0.25),
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: AppColors.divider.withValues(alpha: 0.9),
-          width: 1.5,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: report.status.bg,
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Row(
-                    children: <Widget>[
-                      Icon(Icons.forum_outlined,
-                          size: 16, color: report.status.fg),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          _sourceLabel,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelMedium?.copyWith(
-                            color: report.status.fg,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                _StatusPill(status: report.status),
-              ],
-            ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14), 
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-
-                Row(
-                  children: <Widget>[
-                    const Icon(Icons.access_time_rounded,
-                        size: 13, color: AppColors.textSecondary),
-                    const SizedBox(width: 4),
-                    Text(
-                      timeAgo(report.createdAt),
-                      style: text.bodySmall
-                          ?.copyWith(color: AppColors.textSecondary),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.chipBackground,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppColors.divider),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          const Icon(Icons.flag_outlined,
-                              size: 11, color: AppColors.primary),
-                          const SizedBox(width: 4),
-                          Text(
-                            report.reason.label.split(' / ').first,
-                            style: text.labelSmall?.copyWith(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 12),
-
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceAlt,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border(
-                      left: BorderSide(
-                        color: report.status.fg,
-                        width: 4,
-                      ),
-                    ),
-                  ),
-                  child: Text(
-                    '"${report.targetExcerpt}"',
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall?.copyWith(
-                      fontStyle: FontStyle.italic,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-
-                if (report.description != null) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const Icon(Icons.notes,
-                          size: 14, color: AppColors.textSecondary),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          report.description!,
-                          style: text.bodySmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-
-                const SizedBox(height: 12),
-
-                _Note(status: report.status),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.status});
+/// Chip status: ikon + teks, tidak bergantung pada warna saja.
+class StatusChip extends StatelessWidget {
+  const StatusChip({super.key, required this.status});
 
   final ReportStatus status;
 
   @override
   Widget build(BuildContext context) {
-    final Color bg = status.bg;
-    final Color fg = status.fg;
-    final IconData icon = status.icon;
-    final String label = switch (status) {
-      ReportStatus.menunggu => 'Dalam Peninjauan',
-      ReportStatus.diproses => 'Selesai Dihapus',
-      ReportStatus.ditolak => 'Ditolak (Valid)',
-    };
-
+    final Color fg = status.fgOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+        color: status.bgOf(context),
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 13, color: fg),
+          Icon(status.icon, size: 14, color: fg),
           const SizedBox(width: 4),
-          Text(label,
+          Text(status.reporterLabel,
               style: TextStyle(
                   fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
         ],
@@ -386,153 +409,75 @@ class _StatusPill extends StatelessWidget {
   }
 }
 
-class _Note extends StatelessWidget {
-  const _Note({required this.status});
-
-  final ReportStatus status;
+class _PrivacyLine extends StatelessWidget {
+  const _PrivacyLine();
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme text = Theme.of(context).textTheme;
-    final (Color bg, Color fg, IconData icon, String title, String body) =
-        switch (status) {
-      ReportStatus.menunggu => (
-          AppColors.surfaceAlt,
-          AppColors.statusWaitingFg,
-          Icons.schedule,
-          'STATUS PENANGANAN',
-          'Laporan telah masuk antrean pemeriksaan tim moderator.',
-        ),
-      ReportStatus.diproses => (
-          AppColors.primaryLight,
-          AppColors.primary,
-          Icons.shield_outlined,
-          'TINDAKAN SELESAI',
-          'Moderator menyetujui laporan Anda. Konten telah dihapus dan '
-              'pelanggar diberi sanksi.',
-        ),
-      ReportStatus.ditolak => (
-          AppColors.statusProcessBg,
-          AppColors.statusProcessFg,
-          Icons.info_outline,
-          'KETERANGAN VERIFIKASI',
-          'Setelah ditinjau, konten tidak melanggar ketentuan.',
-        ),
-    };
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: fg.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Icon(icon, size: 16, color: fg),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(title,
-                    style: text.labelSmall?.copyWith(
-                        color: fg,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.4)),
-                const SizedBox(height: 2),
-                Text(body, style: text.bodySmall),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PrivacyCard extends StatelessWidget {
-  const _PrivacyCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final TextTheme text = Theme.of(context).textTheme;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.divider),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.lock_outline,
-                size: 20, color: AppColors.primary),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Text('Kerahasiaan Terjamin',
-                        style: text.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(width: 6),
-                    const Icon(Icons.verified,
-                        size: 16, color: AppColors.primary),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Identitas Anda sebagai pelapor selalu dienkripsi dan '
-                  'dirahasiakan demi keamanan dan kenyamanan bersama seluruh '
-                  'civitas akademika Universitas Andalas.',
-                  style: text.bodySmall
-                      ?.copyWith(color: AppColors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        Icon(Icons.lock_outline, size: 14, color: context.adaptiveTextSecondary),
+        const SizedBox(width: 6),
+        Text('Identitas pelapor selalu dirahasiakan',
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: context.adaptiveTextSecondary)),
+      ],
     );
   }
 }
 
 class _Message extends StatelessWidget {
-  const _Message({required this.icon, required this.text, this.action});
+  const _Message({
+    required this.icon,
+    required this.title,
+    required this.text,
+    this.action,
+    this.footer,
+  });
 
   final IconData icon;
+  final String title;
   final String text;
   final Widget? action;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
+    final TextTheme t = Theme.of(context).textTheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 48, color: AppColors.textSecondary),
-            const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: context.adaptivePrimaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 34, color: context.adaptivePrimary),
+            ),
+            const SizedBox(height: 16),
+            Text(title,
+                textAlign: TextAlign.center,
+                style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(text,
+                textAlign: TextAlign.center,
+                style: t.bodyMedium
+                    ?.copyWith(color: context.adaptiveTextSecondary)),
             if (action != null) ...<Widget>[
               const SizedBox(height: 16),
               action!,
+            ],
+            if (footer != null) ...<Widget>[
+              const SizedBox(height: 20),
+              footer!,
             ],
           ],
         ),

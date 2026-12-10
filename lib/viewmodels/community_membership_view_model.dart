@@ -22,12 +22,19 @@ class CommunityMembershipViewModel extends ChangeNotifier {
   /// Komunitas (peran guest) yang sudah diikuti sejak awal.
   final Set<String> _initiallyJoined;
 
-  /// Komunitas (peran guest) yang sedang diikuti.
+  /// Komunitas (peran guest) yang sedang diikuti pada sesi ini.
   final Set<String> _joined = <String>{};
 
-  bool isMember(Community community) =>
-      community.myRole != CommunityRole.guest ||
-      _joined.contains(community.id);
+  /// Komunitas yang ditinggalkan (keluar) pada sesi ini.
+  final Set<String> _left = <String>{};
+
+  bool isMember(Community community) {
+    if (community.myRole != CommunityRole.guest) return true;
+    if (_joined.contains(community.id)) return true;
+    if (_left.contains(community.id)) return false;
+    return community.isJoinedByDefault ||
+        _initiallyJoined.contains(community.id);
+  }
 
   /// Hanya pengguna biasa yang boleh keluar. Pembuat dan moderator tidak.
   bool canLeave(Community community) => community.myRole == CommunityRole.guest;
@@ -35,8 +42,9 @@ class CommunityMembershipViewModel extends ChangeNotifier {
   /// Jumlah anggota yang sudah memperhitungkan aksi gabung/keluar pengguna.
   int memberCountOf(Community community) {
     if (community.myRole != CommunityRole.guest) return community.memberCount;
-    final was = _initiallyJoined.contains(community.id);
-    final now = _joined.contains(community.id);
+    final was =
+        community.isJoinedByDefault || _initiallyJoined.contains(community.id);
+    final now = isMember(community);
     if (now && !was) return community.memberCount + 1;
     if (!now && was) return community.memberCount - 1;
     return community.memberCount;
@@ -48,13 +56,17 @@ class CommunityMembershipViewModel extends ChangeNotifier {
 
   void join(Community community) {
     if (community.myRole != CommunityRole.guest) return;
-    if (_joined.add(community.id)) notifyListeners();
+    final changed = _left.remove(community.id) | _joined.add(community.id);
+    if (changed) notifyListeners();
   }
 
   /// Mengembalikan false kalau tidak diizinkan keluar (pembuat / moderator).
   bool leave(Community community) {
     if (!canLeave(community)) return false;
-    if (_joined.remove(community.id)) notifyListeners();
+    final wasMember = isMember(community);
+    _joined.remove(community.id);
+    _left.add(community.id);
+    if (wasMember) notifyListeners();
     return true;
   }
 }

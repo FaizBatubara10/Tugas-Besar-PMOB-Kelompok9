@@ -4,15 +4,12 @@ import '../models/item.dart';
 import '../models/thread_post.dart';
 import '../models/user_profile.dart';
 import '../screens/catatan_form_screen.dart';
-import '../screens/community/community_explore_screen.dart';
 import '../screens/create_thread_screen.dart';
 import '../screens/detail_screen.dart';
-import '../screens/home_screen.dart';
 import '../screens/login_page.dart';
+import '../screens/main_shell.dart';
 import '../screens/my_reports_screen.dart';
-import '../screens/notification_screen.dart';
 import '../screens/not_found_screen.dart';
-import '../screens/profile_screen.dart';
 
 class AppRoutes {
   AppRoutes._();
@@ -27,53 +24,133 @@ class AppRoutes {
   static const String notification = '/notifikasi';
   static const String myReports = '/laporan-saya';
 
+  /// Transisi antar tab utama (Beranda, Komunitas, Notifikasi, Profil):
+  /// Menggunakan latar solid (opaque) agar halaman lama TIDAK menembus
+  /// dan tidak menimbulkan efek bayang-bayang (ghosting).
+  static PageRouteBuilder<T> _tabRoute<T>({
+    required Widget page,
+    required RouteSettings settings,
+  }) {
+    return PageRouteBuilder<T>(
+      settings: settings,
+      opaque: true,
+      transitionDuration: const Duration(milliseconds: 180),
+      reverseTransitionDuration: const Duration(milliseconds: 160),
+      pageBuilder: (_, _, _) => page,
+      transitionsBuilder: (context, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: FadeTransition(
+            opacity: Tween<double>(begin: 0.0, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
+  /// Transisi halaman form/detail (100% solid slide tanpa ghosting).
+  static PageRouteBuilder<T> _slideRoute<T>({
+    required Widget page,
+    required RouteSettings settings,
+    Offset beginOffset = const Offset(1.0, 0.0),
+    Duration duration = const Duration(milliseconds: 260),
+  }) {
+    return PageRouteBuilder<T>(
+      settings: settings,
+      opaque: true,
+      transitionDuration: duration,
+      reverseTransitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (_, _, _) => page,
+      transitionsBuilder: (_, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        final outCurved = CurvedAnimation(
+          parent: secondaryAnimation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: beginOffset,
+            end: Offset.zero,
+          ).animate(curved),
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset.zero,
+              end: const Offset(-0.2, 0.0),
+            ).animate(outCurved),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   static Route<dynamic>? onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case login:
-        return MaterialPageRoute<void>(
-          builder: (_) => const UnandspaceCampusAuthentication(),
+        return _tabRoute<void>(
+          page: const UnandspaceCampusAuthentication(),
           settings: settings,
         );
       case communities:
-        return MaterialPageRoute<void>(
-          builder: (_) => const CommunityExploreScreen(),
+        return _tabRoute<void>(
+          page: MainShell(
+            initialIndex: 1,
+            currentUser: UserProfile.current,
+          ),
           settings: settings,
         );
       case home:
-        return MaterialPageRoute<void>(
-          builder: (_) => const HomeScreen(currentUser: UserProfile.demo),
+        return _tabRoute<void>(
+          page: MainShell(
+            initialIndex: 0,
+            currentUser: UserProfile.current,
+          ),
           settings: settings,
         );
       case notification:
-        return MaterialPageRoute<void>(
-          builder: (_) => const NotificationScreen(),
+        return _tabRoute<void>(
+          page: MainShell(
+            initialIndex: 2,
+            currentUser: UserProfile.current,
+          ),
           settings: settings,
         );
       case myReports:
-        return MaterialPageRoute<void>(
-          builder: (_) => const MyReportsScreen(),
+        return _slideRoute<void>(
+          page: const MyReportsScreen(),
           settings: settings,
         );
       case profile:
         final args = settings.arguments;
-        if (args is UserProfile) {
-          return MaterialPageRoute<void>(
-            builder: (_) => ProfileScreen(currentUser: args),
-            settings: settings,
-          );
-        }
-        return _errorRoute<void>(
-          settings,
-          'Data pengguna tidak dikirim ke profil.',
+        final user = args is UserProfile ? args : UserProfile.current;
+        return _tabRoute<void>(
+          page: MainShell(
+            initialIndex: 3,
+            currentUser: user,
+          ),
+          settings: settings,
         );
       case createThread:
         // Argument WAJIB UserProfile -> cek tipenya dulu
         final args = settings.arguments;
         if (args is UserProfile) {
           // <ThreadPost> = tipe data yang DIKEMBALIKAN saat pop
-          return MaterialPageRoute<ThreadPost>(
-            builder: (_) => CreateThreadScreen(author: args),
+          return _slideRoute<ThreadPost>(
+            page: CreateThreadScreen(author: args),
             settings: settings,
+            beginOffset: const Offset(0.0, 1.0),
+            duration: const Duration(milliseconds: 280),
           );
         }
         return _errorRoute<ThreadPost>(
@@ -83,16 +160,17 @@ class AppRoutes {
       case detail:
         final args = settings.arguments;
         if (args is Item) {
-          return MaterialPageRoute<void>(
-            builder: (_) => DetailScreen(item: args),
+          return _slideRoute<void>(
+            page: DetailScreen(item: args),
             settings: settings,
           );
         }
         return null; // data kosong -> onUnknownRoute
       case catatanForm:
-        return MaterialPageRoute<String>(
-          builder: (_) => const CatatanFormScreen(),
+        return _slideRoute<String>(
+          page: const CatatanFormScreen(),
           settings: settings,
+          beginOffset: const Offset(0.0, 1.0),
         );
       default:
         return null; // -> onUnknownRoute

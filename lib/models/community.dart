@@ -33,6 +33,7 @@ class Community {
     this.creatorName,
     this.memberCount = 0,
     this.myRole = CommunityRole.guest,
+    this.isJoinedByDefault = false,
   });
 
   final String id;
@@ -47,6 +48,7 @@ class Community {
   final String? creatorName;
   final int memberCount;
   final CommunityRole myRole;
+  final bool isJoinedByDefault;
 }
 
 class CommunityDraft {

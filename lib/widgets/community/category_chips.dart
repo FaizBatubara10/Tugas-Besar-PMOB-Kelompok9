@@ -1,8 +1,8 @@
+
 import 'package:flutter/material.dart';
 import 'package:unand_space/models/community.dart';
-import 'package:unand_space/theme/app_colors.dart';
 import 'package:unand_space/theme/app_spacing.dart';
-import 'package:unand_space/theme/app_text_styles.dart';
+import 'package:unand_space/theme/app_theme.dart';
 
 class CategoryChips extends StatelessWidget {
   const CategoryChips({
@@ -18,6 +18,10 @@ class CategoryChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -27,17 +31,25 @@ class CategoryChips extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   text: 'Kategori Organisasi',
-                  style: AppTextStyles.fieldLabel,
-                  children: const [
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  children: [
                     TextSpan(
                       text: ' *',
-                      style: TextStyle(color: AppColors.error),
+                      style: TextStyle(color: colors.error),
                     ),
                   ],
                 ),
               ),
             ),
-            const Text('Pilih salah satu', style: AppTextStyles.helper),
+            Text(
+              'Pilih salah satu',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -45,35 +57,45 @@ class CategoryChips extends StatelessWidget {
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: [
-            for (final c in CommunityCategory.values)
+            for (final category in CommunityCategory.values)
               ChoiceChip(
-                label: Text(c.label),
-                selected: c == selected,
+                label: Text(category.label),
+                selected: category == selected,
                 showCheckmark: false,
-                avatar: c == selected
-                    ? const Icon(
+                avatar: category == selected
+                    ? Icon(
                         Icons.check_circle_outline,
                         size: 18,
-                        color: AppColors.onPrimary,
+                        color: colors.onPrimary,
                       )
                     : null,
-                selectedColor: AppColors.primary,
-                backgroundColor: AppColors.chip,
+                selectedColor: colors.primary,
+                backgroundColor: isDark
+                    ? colors.surfaceContainerHighest
+                    : context.adaptiveSurfaceAlt,
                 labelStyle: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: c == selected
-                      ? AppColors.onPrimary
-                      : AppColors.textPrimary,
+                  color: category == selected
+                      ? colors.onPrimary
+                      : colors.onSurface,
                 ),
-                shape: const StadiumBorder(side: BorderSide.none),
-                onSelected: (_) => onSelected(c),
+                shape: const StadiumBorder(
+                  side: BorderSide.none,
+                ),
+                onSelected: (_) => onSelected(category),
               ),
           ],
         ),
         if (errorText != null)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.xs),
-            child: Text(errorText!, style: AppTextStyles.error),
+            child: Text(
+              errorText!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
       ],
     );

@@ -105,7 +105,7 @@ class NotificationSimulator {
           return 'Utasmu mendapat 1 upvote baru.';
 
         case NotificationSimulation.reportStatus:
-          return _changeReportStatus(reports);
+          return await _changeReportStatus(reports);
       }
     } on ThreadException catch (error) {
       return error.message;

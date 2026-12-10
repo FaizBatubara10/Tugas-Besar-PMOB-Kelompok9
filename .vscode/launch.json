@@ -1,0 +1,42 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "UnandSpace Flutter (Debug)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
+      "args": [
+        "--dart-define=API_BASE_URL=http://127.0.0.1:3000/api/v1"
+      ]
+    },
+    {
+      "name": "UnandSpace Backend (Node.js)",
+      "request": "launch",
+      "type": "node",
+      "cwd": "${workspaceFolder}/backend",
+      "program": "${workspaceFolder}/backend/src/index.js",
+      "restart": true,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "UnandSpace (Profile Mode)",
+      "request": "launch",
+      "type": "dart",
+      "flutterMode": "profile",
+      "program": "lib/main.dart",
+      "args": [
+        "--dart-define=API_BASE_URL=http://127.0.0.1:3000/api/v1"
+      ]
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Jalankan Semua (Backend + Flutter)",
+      "configurations": [
+        "UnandSpace Backend (Node.js)",
+        "UnandSpace Flutter (Debug)"
+      ]
+    }
+  ]
+}

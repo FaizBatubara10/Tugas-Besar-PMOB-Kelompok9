@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/models/community.dart';
 import 'package:unand_space/repositories/community_repository.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 import 'package:unand_space/theme/app_text_styles.dart';
 import 'package:unand_space/viewmodels/moderators_provider.dart';
@@ -90,9 +90,9 @@ class _ManageViewState extends State<_ManageView> {
     final p = context.watch<ModeratorsProvider>();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.adaptiveBackground,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: context.adaptiveBackground,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 1,
         title: const Text('Kelola Moderator', style: AppTextStyles.appBarTitle),
@@ -122,7 +122,7 @@ class _ManageViewState extends State<_ManageView> {
                   child: FilledButton(
                     onPressed: p.isBusy ? null : _appoint,
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: context.adaptivePrimary,
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.lg,
                       ),
@@ -133,12 +133,12 @@ class _ManageViewState extends State<_ManageView> {
                       ),
                     ),
                     child: p.isBusy
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: AppColors.onPrimary,
+                              color: context.adaptiveOnPrimary,
                             ),
                           )
                         : const Text(
@@ -150,10 +150,10 @@ class _ManageViewState extends State<_ManageView> {
                 const SizedBox(height: AppSpacing.xl),
                 Text(
                   'Tim Moderator (${p.moderators.length})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                    color: context.adaptiveTextPrimary,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -162,7 +162,7 @@ class _ManageViewState extends State<_ManageView> {
                 else if (p.loadError != null)
                   Column(
                     children: [
-                      Text(p.loadError!, style: AppTextStyles.body),
+                      Text(p.loadError!, style: AppTextStyles.body(context)),
                       TextButton(
                         onPressed: p.load,
                         child: const Text('Coba lagi'),
@@ -194,15 +194,15 @@ class _ModeratorTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        border: Border.all(color: AppColors.outline),
+        border: Border.all(color: context.adaptiveBorder),
       ),
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: AppColors.chip,
-            foregroundColor: AppColors.primary,
+            backgroundColor: context.adaptiveSurfaceAlt,
+            foregroundColor: context.adaptivePrimary,
             child: Text(moderator.name.substring(0, 1).toUpperCase()),
           ),
           const SizedBox(width: AppSpacing.md),
@@ -218,7 +218,7 @@ class _ModeratorTile extends StatelessWidget {
                 ),
                 Text(
                   moderator.isCreator ? 'Pembuat komunitas' : 'Moderator',
-                  style: AppTextStyles.helper,
+                  style: AppTextStyles.helper(context),
                 ),
               ],
             ),
@@ -227,9 +227,9 @@ class _ModeratorTile extends StatelessWidget {
             IconButton(
               tooltip: 'Cabut moderator',
               onPressed: busy ? null : onRevoke,
-              icon: const Icon(
+              icon: Icon(
                 Icons.person_remove_outlined,
-                color: AppColors.error,
+                color: context.adaptiveError,
               ),
             ),
         ],

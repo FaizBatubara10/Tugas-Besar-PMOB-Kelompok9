@@ -1,0 +1,177 @@
+const express = require('express');
+const router = express.Router();
+const bcrypt = require('bcryptjs');
+const pool = require('../database/db');
+const { authenticate } = require('../middleware/auth');
+const { uploadSingle } = require('../middleware/upload');
+
+// All routes require authentication
+router.use(authenticate);
+
+// ─── GET /me ────────────────────────────────────────────────────────
+router.get('/me', async (req, res, next) => {
+  try {
+    const [rows] = await pool.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'User tidak ditemukan.',
+      });
+    }
+
+    const { password: _, ...userProfile } = rows[0];
+
+    res.json({
+      success: true,
+      data: userProfile,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── PUT /me ────────────────────────────────────────────────────────
+let avatarColumnChecked = false;
+router.put('/me', async (req, res, next) => {
+  try {
+    if (!avatarColumnChecked) {
+      avatarColumnChecked = true;
+      await pool
+        .query('ALTER TABLE users MODIFY COLUMN avatar_url LONGTEXT DEFAULT NULL')
+        .catch(() => {});
+    }
+    const { full_name, username, bio, linkedin_url, avatar_url } = req.body;
+
+    // Check username uniqueness if changing
+    if (username) {
+      const [existing] = await pool.query(
+        'SELECT id FROM users WHERE username = ? AND id != ?',
+        [username, req.user.id],
+      );
+      if (existing.length > 0) {
+        return res.status(409).json({
+          success: false,
+          error: 'Username sudah digunakan.',
+        });
+      }
+    }
+
+    const fields = [];
+    const values = [];
+
+    if (full_name !== undefined) { fields.push('full_name = ?'); values.push(full_name); }
+    if (username !== undefined)  { fields.push('username = ?');  values.push(username); }
+    if (bio !== undefined)       { fields.push('bio = ?');       values.push(bio); }
+    if (linkedin_url !== undefined) { fields.push('linkedin_url = ?'); values.push(linkedin_url); }
+    if (avatar_url !== undefined) { fields.push('avatar_url = ?'); values.push(avatar_url); }
+
+    if (fields.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Tidak ada field yang diupdate.',
+      });
+    }
+
+    values.push(req.user.id);
+    await pool.query(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`, values);
+
+    // Return updated profile
+    const [rows] = await pool.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    const { password: _, ...userProfile } = rows[0];
+
+    res.json({
+      success: true,
+      message: 'Profil berhasil diupdate.',
+      data: userProfile,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── PUT /me/avatar ─────────────────────────────────────────────────
+router.put('/me/avatar', uploadSingle, async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        error: 'File gambar wajib diunggah.',
+      });
+    }
+
+    const avatarUrl = `/uploads/${req.file.filename}`;
+    await pool.query('UPDATE users SET avatar_url = ? WHERE id = ?', [avatarUrl, req.user.id]);
+
+    res.json({
+      success: true,
+      message: 'Avatar berhasil diupdate.',
+      data: { avatar_url: avatarUrl },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── PUT /me/password ───────────────────────────────────────────────
+router.put('/me/password', async (req, res, next) => {
+  try {
+    const { old_password, new_password } = req.body;
+
+    if (!old_password || !new_password) {
+      return res.status(400).json({
+        success: false,
+        error: 'Password lama dan password baru wajib diisi.',
+      });
+    }
+
+    const [rows] = await pool.query('SELECT password FROM users WHERE id = ?', [req.user.id]);
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, error: 'User tidak ditemukan.' });
+    }
+
+    const isMatch = await bcrypt.compare(old_password, rows[0].password);
+    if (!isMatch) {
+      return res.status(400).json({
+        success: false,
+        error: 'Password lama salah.',
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(new_password, 10);
+    await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, req.user.id]);
+
+    res.json({
+      success: true,
+      message: 'Password berhasil diubah.',
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ─── GET /:id ───────────────────────────────────────────────────────
+router.get('/:id', async (req, res, next) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT id, full_name, username, bio, avatar_url, linkedin_url, karma, created_at
+       FROM users WHERE id = ?`,
+      [req.params.id],
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'User tidak ditemukan.',
+      });
+    }
+
+    res.json({
+      success: true,
+      data: rows[0],
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;

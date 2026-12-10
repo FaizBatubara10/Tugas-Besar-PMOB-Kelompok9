@@ -291,12 +291,12 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                         ),
                       )
                     else if (_viewModel.comments.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(24),
                         child: Text(
                           'Belum ada komentar. Mulai percakapan!',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: AppColors.textMuted),
+                          style: TextStyle(color: context.adaptiveTextSecondary),
                         ),
                       )
                     else
@@ -322,8 +322,8 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
           Expanded(
             child: Text(
               'Komentar (${_viewModel.commentCount})',
-              style: const TextStyle(
-                color: AppColors.textDark,
+              style: TextStyle(
+                color: context.adaptiveTextPrimary,
                 fontSize: AppTypography.sectionTitle,
                 fontWeight: FontWeight.w800,
               ),
@@ -380,7 +380,7 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                 size: const Size(22, 1),
                 painter: _CommentConnectorPainter(
                   isLast: isLast,
-                  color: AppColors.border,
+                  color: context.adaptiveBorder,
                 ),
               ),
             Expanded(
@@ -430,12 +430,12 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
             children: [
               CircleAvatar(
                 radius: 14,
-                backgroundColor: AppColors.avatarBg,
+                backgroundColor: context.adaptiveAvatarBg,
                 child: Text(
                   UserProfile.initialsOf(comment.authorName),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: AppTypography.micro,
-                    color: AppColors.primary,
+                    color: context.adaptivePrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -451,8 +451,8 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                           child: Text(
                             comment.authorName,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.textDark,
+                            style: TextStyle(
+                              color: context.adaptiveTextPrimary,
                               fontSize: AppTypography.label,
                               fontWeight: FontWeight.w700,
                             ),
@@ -466,13 +466,13 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                               vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.chipBg,
+                              color: context.adaptiveSurfaceAlt,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               comment.authorBadge,
-                              style: const TextStyle(
-                                color: AppColors.primary,
+                              style: TextStyle(
+                                color: context.adaptivePrimary,
                                 fontSize: AppTypography.micro,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -483,8 +483,8 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                     ),
                     Text(
                       '${comment.timeLabel}${comment.isEdited ? ' · diedit' : ''}',
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
+                      style: TextStyle(
+                        color: context.adaptiveTextSecondary,
                         fontSize: AppTypography.micro,
                       ),
                     ),
@@ -492,11 +492,11 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                 ),
               ),
               if (isAccepted)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(right: 4),
                   child: Icon(
                     Icons.check_circle,
-                    color: AppColors.primary,
+                    color: context.adaptivePrimary,
                     size: 17,
                   ),
                 ),
@@ -515,16 +515,17 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                       ReportTarget(
                         type: ReportTargetType.comment,
                         id: comment.id,
+                        threadId: comment.threadId,
                         authorName: comment.authorName,
                         excerpt: comment.content,
                         communityName: _thread.community,
                       ),
                     ),
                   ),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.more_vert,
                     size: 20,
-                    color: AppColors.textMuted,
+                    color: context.adaptiveTextSecondary,
                   ),
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
@@ -552,8 +553,8 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
             comment.isDeleted ? 'Komentar dihapus.' : comment.content,
             style: TextStyle(
               color: comment.isDeleted
-                  ? AppColors.textMuted
-                  : AppColors.textDark,
+                  ? context.adaptiveTextSecondary
+                  : context.adaptiveTextPrimary,
               fontSize: AppTypography.body,
               height: 1.4,
               fontStyle: comment.isDeleted ? FontStyle.italic : null,
@@ -588,12 +589,12 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
             ),
           ],
           if (isAccepted)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 4),
               child: Text(
                 'Jawaban terbaik',
                 style: TextStyle(
-                  color: AppColors.primary,
+                  color: context.adaptivePrimary,
                   fontSize: AppTypography.caption,
                   fontWeight: FontWeight.w700,
                 ),
@@ -639,9 +640,9 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: AppColors.border)),
+        decoration: BoxDecoration(
+          color: context.adaptiveSurface,
+          border: Border(top: BorderSide(color: context.adaptiveBorder)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -652,9 +653,9 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                   Expanded(
                     child: Text(
                       'Membalas ${_replyTo!.authorName} · maksimal 5 tingkat',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: AppTypography.caption,
-                        color: AppColors.primary,
+                        color: context.adaptivePrimary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -687,7 +688,7 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                       helperText:
                           '${_commentController.text.characters.length}/500 karakter',
                       filled: true,
-                      fillColor: const Color(0xFFF5F8F6),
+                      fillColor: context.adaptiveSurfaceAlt,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(18),
                         borderSide: BorderSide.none,
@@ -709,16 +710,16 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                   tooltip: 'Kirim komentar',
                   onPressed: _isSending ? null : _sendComment,
                   style: IconButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: context.adaptivePrimary,
+                    foregroundColor: context.adaptiveOnPrimary,
                   ),
                   icon: _isSending
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: context.adaptiveSurface,
                           ),
                         )
                       : const Icon(Icons.send_rounded, size: 18),

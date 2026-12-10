@@ -38,8 +38,8 @@ class ThreadComposerToolbar extends StatelessWidget {
           onPressed: isSubmitting ? null : onPressed,
           icon: Icon(icon, size: 20),
           style: IconButton.styleFrom(
-            foregroundColor: AppColors.primary,
-            backgroundColor: AppColors.chipBg,
+            foregroundColor: context.adaptivePrimary,
+            backgroundColor: context.adaptiveSurfaceAlt,
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.all(8),
           ),
@@ -49,9 +49,9 @@ class ThreadComposerToolbar extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        color: context.adaptiveSurface,
+        border: Border(top: BorderSide(color: context.adaptiveBorder)),
       ),
       child: Row(
         children: [
@@ -74,18 +74,18 @@ class ThreadComposerToolbar extends StatelessWidget {
               children: [
                 Text(
                   '${contentController.text.length}/$maxContent',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: AppTypography.caption,
                     fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted,
+                    color: context.adaptiveTextSecondary,
                   ),
                 ),
                 const SizedBox(width: 12),
                 FilledButton(
                   onPressed: canPost() ? onPost : null,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    backgroundColor: context.adaptivePrimary,
+                    foregroundColor: context.adaptiveOnPrimary,
                     shape: const StadiumBorder(),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
@@ -96,12 +96,12 @@ class ThreadComposerToolbar extends StatelessWidget {
                     disabledForegroundColor: const Color(0xFF94A3B8),
                   ),
                   child: isSubmitting
-                      ? const SizedBox(
+                      ? SizedBox(
                           height: 16,
                           width: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: AppColors.primary,
+                            color: context.adaptivePrimary,
                           ),
                         )
                       : Text(

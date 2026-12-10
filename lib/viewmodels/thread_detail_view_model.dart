@@ -16,9 +16,8 @@ class ThreadDetailViewModel extends ChangeNotifier {
     ThreadPost? thread,
     this.currentUser,
     ThreadRepository? repository,
-    HiddenContentViewModel? hiddenContent,
-  }) : _repository = repository ?? ThreadRepository.instance,
-       _hiddenContent = hiddenContent {
+    this._hiddenContent,
+  }) : _repository = repository ?? ThreadRepository.instance {
     _thread = thread;
     // Daftar komentar diperbarui otomatis saat ada komentar yang disembunyikan
     // atau ditampilkan kembali.

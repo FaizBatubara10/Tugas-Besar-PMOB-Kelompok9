@@ -55,7 +55,7 @@ class InMemoryReportRepository implements ReportRepository {
   InMemoryReportRepository({
     this.currentUserId = 'user-demo', // ID pengguna demo
     this.latency = const Duration(milliseconds: 900), // Jeda buatan untuk demo
-    this.seedDemoData = true, // Apakah diisi data contoh untuk demo
+    this.seedDemoData = false, // Data dummy dipindah ke MySQL
   });
 
   /// Pengguna login sementara (belum ada modul autentikasi).

@@ -11,9 +11,8 @@ enum FeedFilter { terbaru, semuaKomunitas, terpopuler, belumTerjawab }
 class HomeViewModel extends ChangeNotifier {
   HomeViewModel({
     ThreadRepository? repository,
-    HiddenContentViewModel? hiddenContent,
-  }) : _repository = repository ?? ThreadRepository.instance,
-       _hiddenContent = hiddenContent {
+    this._hiddenContent,
+  }) : _repository = repository ?? ThreadRepository.instance {
     // Daftar utas diperbarui otomatis saat ada utas yang disembunyikan atau
     // ditampilkan kembali.
     _hiddenContent?.addListener(_onHiddenChanged);

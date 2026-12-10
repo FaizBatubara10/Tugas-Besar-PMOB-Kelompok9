@@ -46,23 +46,23 @@ class _TopicDialogState extends State<TopicDialog> {
             hintText: 'contoh: PraktikumSI',
             errorText: _viewModel.error,
             filled: true,
-            fillColor: Colors.white,
+            fillColor: context.adaptiveSurface,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
               vertical: 12,
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: BorderSide(color: context.adaptiveBorder),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: BorderSide(color: context.adaptiveBorder),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: AppColors.primary,
+              borderSide: BorderSide(
+                color: context.adaptivePrimary,
                 width: 1.5,
               ),
             ),

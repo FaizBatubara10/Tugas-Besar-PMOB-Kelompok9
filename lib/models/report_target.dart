@@ -32,6 +32,7 @@ class ReportTarget {
     required this.authorName, // Nama penulis konten
     required this.excerpt,    // Cuplikan teks konten (untuk pratinjau di form)
     this.communityName,       // Nama komunitas (opsional)
+    this.threadId,            // ID utas induk (khusus komentar)
   });
 
   // Tipe konten yang dilaporkan (utas atau komentar)
@@ -50,6 +51,10 @@ class ReportTarget {
 
   /// Boleh kosong: desain detail utas tidak menampilkan nama komunitas.
   final String? communityName;
+
+  /// ID utas tempat konten berada. Wajib diisi untuk komentar agar komentar
+  /// bisa disembunyikan setelah dilaporkan; untuk utas cukup memakai [id].
+  final String? threadId;
 
   // Representasi string untuk debug/logging
   @override

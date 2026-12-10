@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 
 class CategoryBadge extends StatelessWidget {
@@ -15,15 +15,15 @@ class CategoryBadge extends StatelessWidget {
         vertical: 2,
       ),
       decoration: BoxDecoration(
-        color: AppColors.chip,
+        color: context.adaptiveSurfaceAlt,
         borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
       ),
       child: Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: AppColors.primary,
+          color: context.adaptivePrimary,
         ),
       ),
     );

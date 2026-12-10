@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 
 // Tema aplikasi (warna dan konstanta)
-import '../theme/faiz_theme.dart';
+import '../theme/app_theme.dart';
 
 // =============================================================================
 // INPUT / EVENT (FR-04): Bottom sheet opsi konten.
@@ -41,7 +41,7 @@ Future<void> showContentOptionsSheet(
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    backgroundColor: Colors.white,
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),

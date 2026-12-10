@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../data/thread_repository.dart';
@@ -33,19 +34,27 @@ class _SearchScreenState extends State<SearchScreen> {
   final _searchController = TextEditingController();
   final _repository = ThreadRepository.instance;
   final _followedAuthors = <String>{};
+
   String _query = '';
 
   List<ThreadPost> get _results {
     final query = _query.trim().toLowerCase();
     if (query.isEmpty) return const [];
+
     final hidden = context.read<HiddenContentViewModel>();
+
     final matches = _repository.threads.where((thread) {
       if (hidden.isThreadHidden(thread.id)) return false;
+
       return thread.title.toLowerCase().contains(query) ||
           thread.content.toLowerCase().contains(query) ||
-          thread.topics.any((topic) => topic.toLowerCase().contains(query)) ||
+          thread.topics.any(
+            (topic) => topic.toLowerCase().contains(query),
+          ) ||
           thread.displayAuthor.toLowerCase().contains(query);
-    }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    }).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
     return matches;
   }
 
@@ -57,6 +66,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _search([String? value]) {
     final query = (value ?? _searchController.text).trim();
+
     _searchController.text = query;
     setState(() => _query = query);
     FocusScope.of(context).unfocus();
@@ -69,6 +79,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _openThread(ThreadPost thread) {
     final isOwnPost = thread.authorName == widget.currentUser.name;
+
     Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
@@ -101,7 +112,9 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       ),
     );
+
     if (!mounted || updated == null) return;
+
     setState(() {});
     AppSnackbar.showSuccess(context, 'Utas berhasil diperbarui.');
   }
@@ -112,7 +125,8 @@ class _SearchScreenState extends State<SearchScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Hapus utas?'),
         content: const Text(
-          'Utas akan disembunyikan dari komunitas. Tindakan ini tidak dapat dibatalkan.',
+          'Utas akan disembunyikan dari komunitas. '
+          'Tindakan ini tidak dapat dibatalkan.',
         ),
         actions: [
           TextButton(
@@ -126,17 +140,23 @@ class _SearchScreenState extends State<SearchScreen> {
         ],
       ),
     );
+
     if (!mounted || shouldDelete != true) return;
+
     try {
       await _repository.deleteThread(
         threadId: thread.id,
         authorName: widget.currentUser.name,
       );
+
       if (!mounted) return;
+
       setState(() {});
       AppSnackbar.showSuccess(context, 'Utas berhasil dihapus.');
     } on ThreadException catch (error) {
-      if (mounted) AppSnackbar.showError(context, error.message);
+      if (mounted) {
+        AppSnackbar.showError(context, error.message);
+      }
     }
   }
 
@@ -147,20 +167,34 @@ class _SearchScreenState extends State<SearchScreen> {
         userName: widget.currentUser.name,
         vote: vote,
       );
+
       if (mounted) setState(() {});
     } on ThreadException catch (error) {
-      if (mounted) AppSnackbar.showError(context, error.message);
+      if (mounted) {
+        AppSnackbar.showError(context, error.message);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Bangun ulang hasil saat ada utas yang disembunyikan atau ditampilkan lagi.
+    // Bangun ulang hasil saat ada utas yang disembunyikan
+    // atau ditampilkan kembali.
     context.watch<HiddenContentViewModel>();
+
     final query = _query;
     final results = _results;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Pencarian')),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: const Text('Pencarian'),
+        backgroundColor: theme.scaffoldBackgroundColor,
+        foregroundColor: colors.onSurface,
+        surfaceTintColor: Colors.transparent,
+      ),
       body: SafeArea(
         top: false,
         child: Column(
@@ -170,11 +204,12 @@ class _SearchScreenState extends State<SearchScreen> {
               child: query.isEmpty
                   ? _buildIntroduction()
                   : results.isEmpty
-                  ? EmptyView(
-                      icon: Icons.search_off,
-                      message: 'Tidak ada utas yang cocok dengan "$query".',
-                    )
-                  : _buildResults(results),
+                      ? EmptyView(
+                          icon: Icons.search_off,
+                          message:
+                              'Tidak ada utas yang cocok dengan "$query".',
+                        )
+                      : _buildResults(results),
             ),
           ],
         ),
@@ -183,24 +218,33 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _buildSearchField() {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: SizedBox(
-        height: 42,
+        height: 48,
         child: TextField(
           controller: _searchController,
-          style: const TextStyle(fontSize: AppTypography.body),
+          style: TextStyle(
+            fontSize: AppTypography.body,
+            color: colors.onSurface,
+          ),
           textInputAction: TextInputAction.search,
           onChanged: (value) => setState(() => _query = value.trim()),
           onSubmitted: _search,
           decoration: InputDecoration(
             isDense: true,
             hintText: 'Cari topik, mata kuliah, atau utas...',
-            hintStyle: const TextStyle(
-              color: AppColors.textMuted,
+            hintStyle: TextStyle(
+              color: colors.onSurfaceVariant,
               fontSize: AppTypography.body,
             ),
-            prefixIcon: const Icon(Icons.search, color: AppColors.primary),
+            prefixIcon: Icon(
+              Icons.search,
+              color: colors.primary,
+            ),
             prefixIconConstraints: const BoxConstraints(
               minWidth: 40,
               minHeight: 40,
@@ -210,18 +254,28 @@ class _SearchScreenState extends State<SearchScreen> {
                 : IconButton(
                     tooltip: 'Hapus pencarian',
                     onPressed: _clearSearch,
-                    icon: const Icon(Icons.close),
+                    icon: Icon(
+                      Icons.close,
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
             filled: true,
-            fillColor: AppColors.chipBg,
+            fillColor: colors.surfaceContainerHighest,
             contentPadding: const EdgeInsets.symmetric(vertical: 8),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: BorderSide(color: colors.outline),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.border),
+              borderSide: BorderSide(color: colors.outline),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(
+                color: colors.primary,
+                width: 1.5,
+              ),
             ),
           ),
         ),
@@ -230,30 +284,32 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _buildIntroduction() {
+    final colors = Theme.of(context).colorScheme;
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 28, 16, 24),
       children: [
-        const Text(
+        Text(
           'Temukan percakapan',
           style: TextStyle(
-            color: AppColors.textDark,
+            color: colors.onSurface,
             fontSize: AppTypography.sectionTitle,
             fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'Cari topik yang sedang dibahas di komunitas Unand.',
           style: TextStyle(
-            color: AppColors.textMuted,
+            color: colors.onSurfaceVariant,
             fontSize: AppTypography.label,
           ),
         ),
-        const SizedBox(height: 22),
-        const Text(
+        const SizedBox(height: 28),
+        Text(
           'Coba cari',
           style: TextStyle(
-            color: AppColors.textDark,
+            color: colors.onSurface,
             fontSize: AppTypography.body,
             fontWeight: FontWeight.w700,
           ),
@@ -261,21 +317,27 @@ class _SearchScreenState extends State<SearchScreen> {
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
-          children: _suggestedKeywords
-              .map(
-                (keyword) => ActionChip(
-                  avatar: const Icon(
-                    Icons.trending_up,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                  label: Text(keyword),
-                  labelStyle: const TextStyle(fontSize: AppTypography.label),
-                  onPressed: () => _search(keyword),
-                ),
-              )
-              .toList(),
+          runSpacing: 12,
+          children: _suggestedKeywords.map((keyword) {
+            return ActionChip(
+              avatar: Icon(
+                Icons.trending_up,
+                size: 16,
+                color: colors.primary,
+              ),
+              label: Text(keyword),
+              labelStyle: TextStyle(
+                fontSize: AppTypography.label,
+                color: colors.onSurface,
+              ),
+              backgroundColor: colors.surface,
+              side: BorderSide(color: colors.outline),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              onPressed: () => _search(keyword),
+            );
+          }).toList(),
         ),
       ],
     );
@@ -288,6 +350,7 @@ class _SearchScreenState extends State<SearchScreen> {
       itemBuilder: (context, index) {
         final thread = threads[index];
         final isOwnPost = thread.authorName == widget.currentUser.name;
+
         return ThreadCard(
           thread: thread,
           isOwnPost: isOwnPost,

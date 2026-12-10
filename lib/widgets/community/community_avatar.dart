@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:unand_space/models/community.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/utils/image_source.dart';
 
 class CommunityAvatar extends StatelessWidget {
@@ -23,8 +23,8 @@ class CommunityAvatar extends StatelessWidget {
     final image = imageProviderFor(community.iconUrl);
     return CircleAvatar(
       radius: radius,
-      backgroundColor: AppColors.chip,
-      foregroundColor: AppColors.primary,
+      backgroundColor: context.adaptiveSurfaceAlt,
+      foregroundColor: context.adaptivePrimary,
       backgroundImage: image,
       child: image == null
           ? Text(_initials, style: const TextStyle(fontWeight: FontWeight.w800))

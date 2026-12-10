@@ -34,7 +34,14 @@ class AccountProfile {
   /// Null = pakai avatar default (ikon orang).
   final String? avatarAsset;
 
-  String get yearLabel => '$major, ${faculty.split(" ").first} $year';
+  String get yearLabel {
+    final fac = faculty.trim().isEmpty ? '' : faculty.split(' ').first;
+    final parts = <String>[
+      if (major.trim().isNotEmpty) major,
+      [if (fac.isNotEmpty) fac, if (year > 0) '$year'].join(' '),
+    ].where((p) => p.trim().isNotEmpty);
+    return parts.join(', ');
+  }
 
   AccountProfile copyWith({
     String? fullName,
@@ -50,6 +57,7 @@ class AccountProfile {
     int? following,
     bool? hideYearFromPublic,
     String? avatarAsset,
+    bool clearAvatar = false,
   }) {
     return AccountProfile(
       fullName: fullName ?? this.fullName,
@@ -64,7 +72,7 @@ class AccountProfile {
       followers: followers ?? this.followers,
       following: following ?? this.following,
       hideYearFromPublic: hideYearFromPublic ?? this.hideYearFromPublic,
-      avatarAsset: avatarAsset ?? this.avatarAsset,
+      avatarAsset: clearAvatar ? null : (avatarAsset ?? this.avatarAsset),
     );
   }
 }

@@ -1,6 +1,6 @@
 // lib/widgets/community/revoke_moderator_dialog.dart
 import 'package:flutter/material.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 import 'package:unand_space/theme/app_text_styles.dart';
 
@@ -21,7 +21,7 @@ class RevokeModeratorDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.adaptiveSurface,
       insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg + 8),
@@ -31,12 +31,12 @@ class RevokeModeratorDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 32,
-              backgroundColor: AppColors.dangerSurface,
+              backgroundColor: context.adaptiveDangerBg,
               child: Icon(
                 Icons.person_remove_outlined,
-                color: AppColors.error,
+                color: context.adaptiveError,
                 size: 32,
               ),
             ),
@@ -49,13 +49,13 @@ class RevokeModeratorDialog extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             Text.rich(
               TextSpan(
-                style: AppTextStyles.body,
+                style: AppTextStyles.body(context),
                 children: [
                   TextSpan(
                     text: name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                      color: context.adaptiveTextPrimary,
                     ),
                   ),
                   const TextSpan(
@@ -72,8 +72,8 @@ class RevokeModeratorDialog extends StatelessWidget {
                   child: TextButton(
                     onPressed: () => Navigator.of(context).pop(false),
                     style: TextButton.styleFrom(
-                      backgroundColor: AppColors.chip,
-                      foregroundColor: AppColors.textPrimary,
+                      backgroundColor: context.adaptiveSurfaceAlt,
+                      foregroundColor: context.adaptiveTextPrimary,
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.lg,
                       ),
@@ -91,7 +91,7 @@ class RevokeModeratorDialog extends StatelessWidget {
                   child: FilledButton(
                     onPressed: () => Navigator.of(context).pop(true),
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.error,
+                      backgroundColor: context.adaptiveError,
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.lg,
                       ),

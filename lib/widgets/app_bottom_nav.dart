@@ -7,8 +7,8 @@ class AppBottomNav extends StatelessWidget {
   final int currentIndex;
   final int unreadCount;
   final bool showCreateButton;
-  final Color selectedColor;
-  final Color backgroundColor;
+  final Color? selectedColor;
+  final Color? backgroundColor;
   final ValueChanged<int>
   onTap; // 0 Beranda, 1 Komunitas, 2 Notifikasi, 3 Profil
   final VoidCallback onCreate;
@@ -20,47 +20,76 @@ class AppBottomNav extends StatelessWidget {
     required this.onCreate,
     this.unreadCount = 0,
     this.showCreateButton = true,
-    this.selectedColor = AppColors.primary,
-    this.backgroundColor = Colors.white,
+    this.selectedColor,
+    this.backgroundColor,
   });
 
   @override
   Widget build(BuildContext context) {
+    final effectiveSelectedColor = selectedColor ?? context.adaptivePrimary;
+    final effectiveBgColor = backgroundColor ?? context.adaptiveSurface;
+
     return Container(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.border)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.adaptiveBorder)),
       ),
       child: SafeArea(
         top: false,
         child: ColoredBox(
-          color: backgroundColor,
+          color: effectiveBgColor,
           child: SizedBox(
             height: 64,
             child: Row(
               children: [
-                _item(0, Icons.home_outlined, Icons.home, 'Beranda'),
-                _item(1, Icons.forum_outlined, Icons.forum, 'Komunitas'),
+                _item(context, 0, Icons.home_outlined, Icons.home, 'Beranda', effectiveSelectedColor),
+                _item(context, 1, Icons.forum_outlined, Icons.forum, 'Komunitas', effectiveSelectedColor),
                 if (showCreateButton)
                   Expanded(
                     child: Center(
                       child: Transform.translate(
                         offset: const Offset(0, -10),
-                        child: Material(
-                          color: AppColors.primary,
-                          shape: const CircleBorder(),
-                          elevation: 4,
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: onCreate,
-                            child: const Tooltip(
-                              message: 'Buat Utas',
-                              child: SizedBox(
-                                width: 56,
-                                height: 56,
-                                child: Icon(
-                                  Icons.add,
-                                  color: Colors.white,
-                                  size: 30,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: context.isDarkMode
+                                  ? const [
+                                      AppColors.darkPrimary,
+                                      Color(0xFF5CC48B),
+                                    ]
+                                  : const [
+                                      AppColors.primary,
+                                      AppColors.accent,
+                                    ],
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: context.adaptivePrimary.withValues(
+                                  alpha: context.isDarkMode ? 0.18 : 0.35,
+                                ),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(18),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(18),
+                              onTap: onCreate,
+                              child: Tooltip(
+                                message: 'Buat Utas',
+                                child: SizedBox(
+                                  width: 52,
+                                  height: 52,
+                                  child: Icon(
+                                    Icons.add,
+                                    color: context.adaptiveOnPrimary,
+                                    size: 30,
+                                  ),
                                 ),
                               ),
                             ),
@@ -70,13 +99,15 @@ class AppBottomNav extends StatelessWidget {
                     ),
                   ),
                 _item(
+                  context,
                   2,
                   Icons.notifications_outlined,
                   Icons.notifications,
                   'Notifikasi',
+                  effectiveSelectedColor,
                   badge: unreadCount,
                 ),
-                _item(3, Icons.person_outline, Icons.person, 'Profil'),
+                _item(context, 3, Icons.person_outline, Icons.person, 'Profil', effectiveSelectedColor),
               ],
             ),
           ),
@@ -86,24 +117,36 @@ class AppBottomNav extends StatelessWidget {
   }
 
   Widget _item(
+    BuildContext context,
     int index,
     IconData icon,
     IconData activeIcon,
-    String label, {
+    String label,
+    Color accentColor, {
     int badge = 0,
   }) {
     final selected = currentIndex == index;
-    final color = selected ? selectedColor : AppColors.textMuted;
+    final color = selected ? accentColor : context.adaptiveTextSecondary;
     return Expanded(
       child: InkWell(
         onTap: () => onTap(index),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Badge(
-              isLabelVisible: badge > 0,
-              label: Text('$badge'),
-              child: Icon(selected ? activeIcon : icon, color: color),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+              decoration: BoxDecoration(
+                color: selected
+                    ? accentColor.withValues(alpha: 0.14)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Badge(
+                isLabelVisible: badge > 0,
+                label: Text('$badge'),
+                child: Icon(selected ? activeIcon : icon, color: color),
+              ),
             ),
             const SizedBox(height: 2),
             Text(

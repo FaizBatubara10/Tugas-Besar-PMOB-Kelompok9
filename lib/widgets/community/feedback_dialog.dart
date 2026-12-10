@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 import 'package:unand_space/theme/app_text_styles.dart';
 
@@ -97,13 +97,13 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
   @override
   Widget build(BuildContext context) {
     final isSuccess = widget.type == FeedbackType.success;
-    final accent = isSuccess ? AppColors.primary : AppColors.error;
+    final accent = isSuccess ? context.adaptivePrimary : context.adaptiveError;
     final accentSurface = isSuccess
-        ? const Color(0xFFA6F5B4)
-        : AppColors.dangerSurface;
+        ? context.adaptivePrimaryContainer
+        : context.adaptiveDangerBg;
 
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.adaptiveSurface,
       insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg + 8),
@@ -131,7 +131,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
             const SizedBox(height: AppSpacing.sm),
             Text(
               widget.message,
-              style: AppTextStyles.body,
+              style: AppTextStyles.body(context),
               textAlign: TextAlign.center,
             ),
           ],

@@ -15,10 +15,12 @@ class CreateThreadViewModel extends ChangeNotifier {
   CreateThreadViewModel({
     required this.author,
     this.editingThread,
+    String initialCommunity = 'Umum',
     ThreadRepository? repository,
     ImagePicker? imagePicker,
   }) : _repository = repository ?? ThreadRepository.instance,
        _imagePicker = imagePicker ?? ImagePicker() {
+    _community = initialCommunity.trim().isEmpty ? 'Umum' : initialCommunity;
     if (editingThread != null) {
       titleController.text = editingThread!.title;
       contentController.text = editingThread!.content;
@@ -66,7 +68,15 @@ class CreateThreadViewModel extends ChangeNotifier {
   List<Uint8List> get photos => List.unmodifiable(_photos);
   DocumentAttachment? get document => _document;
   bool get isAnonymous => _isAnonymous;
+  String get community => _community;
   bool get isEditing => editingThread != null;
+
+  void setCommunity(String value) {
+    final next = value.trim().isEmpty ? 'Umum' : value.trim();
+    if (_community == next) return;
+    _community = next;
+    _notifyListeners();
+  }
   bool get isSubmitting => _isSubmitting;
   String? get errorMessage => _errorMessage;
   bool get hasAttachments => _photos.isNotEmpty || _document != null;

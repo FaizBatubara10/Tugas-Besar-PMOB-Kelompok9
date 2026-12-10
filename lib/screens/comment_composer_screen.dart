@@ -184,8 +184,8 @@ class _CommentComposerScreenState extends State<CommentComposerScreen> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
               child: Text(
                 'Membalas ${widget.replyingTo}',
-                style: const TextStyle(
-                  color: AppColors.primary,
+                style: TextStyle(
+                  color: context.adaptivePrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -242,8 +242,8 @@ class _CommentComposerScreenState extends State<CommentComposerScreen> {
                   const Spacer(),
                   Text(
                     '${_controller.text.characters.length}/500',
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
+                    style: TextStyle(
+                      color: context.adaptiveTextSecondary,
                       fontSize: AppTypography.label,
                     ),
                   ),
@@ -252,16 +252,16 @@ class _CommentComposerScreenState extends State<CommentComposerScreen> {
                     tooltip: 'Kirim balasan',
                     onPressed: _isSending ? null : _submit,
                     style: IconButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
+                      backgroundColor: context.adaptivePrimary,
+                      foregroundColor: context.adaptiveOnPrimary,
                     ),
                     icon: _isSending
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: context.adaptiveOnPrimary,
                             ),
                           )
                         : const Icon(Icons.send_rounded, size: 18),

@@ -14,7 +14,7 @@ import '../viewmodels/report_form_view_model.dart';
 // Repository laporan (untuk dibaca oleh provider)
 import '../repositories/report_repository.dart';
 // Tema aplikasi
-import '../theme/faiz_theme.dart';
+import '../theme/app_theme.dart';
 // Layar sukses setelah laporan terkirim
 import 'report_success_screen.dart';
 
@@ -108,7 +108,8 @@ class _ReportFormViewState extends State<_ReportFormView> {
       // lalu kembali ke layar utas membawa report sebagai result.
       final Report? done = await navigator.push<Report>(
         MaterialPageRoute<Report>(
-          builder: (_) => ReportSuccessScreen(report: report),
+          builder: (_) =>
+              ReportSuccessScreen(report: report, target: widget.target),
         ),
       );
       if (!mounted) return;
@@ -165,22 +166,22 @@ class _ReportFormViewState extends State<_ReportFormView> {
               Text(
                 'UnandSpace',
                 style: text.bodySmall?.copyWith(
-                  color: AppColors.primary,
+                  color: context.adaptivePrimary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-          actions: const <Widget>[
+          actions: <Widget>[
             Padding(
               padding: EdgeInsets.only(right: 16),
               child: CircleAvatar(
                 radius: 16,
-                backgroundColor: AppColors.primaryLight,
+                backgroundColor: context.adaptivePrimaryContainer,
                 child: Icon(
                   Icons.shield_outlined,
                   size: 18,
-                  color: AppColors.primary,
+                  color: context.adaptivePrimary,
                 ),
               ),
             ),
@@ -198,7 +199,7 @@ class _ReportFormViewState extends State<_ReportFormView> {
                 Text(
                   'KONTEN YANG DILAPORKAN',
                   style: text.labelSmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.adaptiveTextSecondary,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.6,
                   ),
@@ -225,7 +226,7 @@ class _ReportFormViewState extends State<_ReportFormView> {
                         'Pilih kategori pelanggaran yang paling sesuai '
                         'dengan konten di atas:',
                         style: text.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: context.adaptiveTextSecondary,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -277,7 +278,7 @@ class _ReportFormViewState extends State<_ReportFormView> {
                                       // Warna merah jika wajib diisi
                                       color: form.isDescriptionRequired
                                           ? errorColor
-                                          : AppColors.textSecondary,
+                                          : context.adaptiveTextSecondary,
                                       fontWeight: FontWeight.w400,
                                     ),
                                   ),
@@ -292,7 +293,7 @@ class _ReportFormViewState extends State<_ReportFormView> {
                               // Warna merah jika melebihi batas
                               color: isTooLong
                                   ? errorColor
-                                  : AppColors.textSecondary,
+                                  : context.adaptiveTextSecondary,
                             ),
                           ),
                         ],
@@ -311,8 +312,8 @@ class _ReportFormViewState extends State<_ReportFormView> {
                           hintText:
                               'Berikan rincian singkat agar tim '
                               'moderasi memahami konteks laporan...',
-                          hintStyle: const TextStyle(
-                            color: AppColors.textSecondary,
+                          hintStyle: TextStyle(
+                            color: context.adaptiveTextSecondary,
                           ),
                           // FEEDBACK: Pesan error di bawah field keterangan
                           errorText: form.descriptionError,
@@ -335,14 +336,14 @@ class _ReportFormViewState extends State<_ReportFormView> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const Icon(Icons.info, size: 16, color: AppColors.primary),
+                    Icon(Icons.info, size: 16, color: context.adaptivePrimary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Laporan Anda bersifat 100% anonim dan diteruskan '
                         'ke Tim Moderasi UnandSpace.',
                         style: text.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
+                          color: context.adaptiveTextSecondary,
                         ),
                       ),
                     ),
@@ -356,12 +357,12 @@ class _ReportFormViewState extends State<_ReportFormView> {
                     // STATE: null = nonaktif selama loading, mencegah kirim ganda.
                     onPressed: form.isSubmitting ? null : _submit,
                     style: FilledButton.styleFrom(
-                      disabledBackgroundColor: AppColors.primary,
-                      disabledForegroundColor: Colors.white,
+                      disabledBackgroundColor: context.adaptivePrimary,
+                      disabledForegroundColor: context.adaptiveOnPrimary,
                     ),
                     // STATE: Tampilkan spinner saat sedang mengirim
                     child: form.isSubmitting
-                        ? const Row(
+                        ? Row(
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
                               SizedBox(
@@ -369,7 +370,7 @@ class _ReportFormViewState extends State<_ReportFormView> {
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.white,
+                                  color: context.adaptiveOnPrimary,
                                 ),
                               ),
                               SizedBox(width: 12),
@@ -394,7 +395,7 @@ class _ReportFormViewState extends State<_ReportFormView> {
                         ? null
                         : () => Navigator.of(context).pop(),
                     style: TextButton.styleFrom(
-                      foregroundColor: AppColors.textSecondary,
+                      foregroundColor: context.adaptiveTextSecondary,
                     ),
                     child: const Text('Batalkan'),
                   ),
@@ -418,10 +419,10 @@ class _PrivacyBanner extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const CircleAvatar(
+        CircleAvatar(
           radius: 16,
-          backgroundColor: AppColors.primaryLight,
-          child: Icon(Icons.verified_user, size: 18, color: AppColors.primary),
+          backgroundColor: context.adaptivePrimaryContainer,
+          child: Icon(Icons.verified_user, size: 18, color: context.adaptivePrimary),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -431,7 +432,7 @@ class _PrivacyBanner extends StatelessWidget {
               Text(
                 'Privasi Anda Terjamin',
                 style: text.titleSmall?.copyWith(
-                  color: AppColors.primary,
+                  color: context.adaptivePrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -439,7 +440,7 @@ class _PrivacyBanner extends StatelessWidget {
               Text(
                 'Laporan bersifat rahasia & anonim. Pengguna yang '
                 'dilaporkan tidak akan mengetahui identitas Anda.',
-                style: text.bodySmall?.copyWith(color: AppColors.textSecondary),
+                style: text.bodySmall?.copyWith(color: context.adaptiveTextSecondary),
               ),
             ],
           ),
@@ -477,13 +478,13 @@ class _TargetPreview extends StatelessWidget {
           children: <Widget>[
             CircleAvatar(
               radius: 12,
-              backgroundColor: AppColors.chipBackground,
+              backgroundColor: context.adaptiveSurfaceAlt,
               child: Text(
                 _initials,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.primary,
+                  color: context.adaptivePrimary,
                 ),
               ),
             ),
@@ -502,7 +503,7 @@ class _TargetPreview extends StatelessWidget {
                   '• ${target.communityName}',
                   overflow: TextOverflow.ellipsis,
                   style: text.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.adaptiveTextSecondary,
                   ),
                 ),
               ),
@@ -514,10 +515,10 @@ class _TargetPreview extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Container(width: 3, color: AppColors.primary),
+              Container(width: 3, color: context.adaptivePrimary),
               Expanded(
                 child: Container(
-                  color: AppColors.surfaceAlt,
+                  color: context.adaptiveSurfaceAlt,
                   padding: const EdgeInsets.all(12),
                   child: Text(
                     '"${target.excerpt}"',
@@ -525,7 +526,7 @@ class _TargetPreview extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: text.bodyMedium?.copyWith(
                       fontStyle: FontStyle.italic,
-                      color: const Color(0xFF3A4540),
+                      color: context.adaptiveTextPrimary,
                     ),
                   ),
                 ),
@@ -565,8 +566,8 @@ class _ReasonTile extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.divider)),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: context.adaptiveBorder)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -579,14 +580,14 @@ class _ReasonTile extends StatelessWidget {
                       reason.label,
                       style: text.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: selected ? AppColors.primary : null,
+                        color: selected ? context.adaptivePrimary : null,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       reason.description,
                       style: text.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
+                        color: context.adaptiveTextSecondary,
                       ),
                     ),
                   ],
@@ -597,7 +598,7 @@ class _ReasonTile extends StatelessWidget {
                 selected
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,
-                color: selected ? AppColors.primary : AppColors.textSecondary,
+                color: selected ? context.adaptivePrimary : context.adaptiveTextSecondary,
               ),
             ],
           ),

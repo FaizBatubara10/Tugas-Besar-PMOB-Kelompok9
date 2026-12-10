@@ -1,4 +1,3 @@
-// lib/screens/community/community_explore_screen.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/data/community_dummy_data.dart';
@@ -9,38 +8,77 @@ import 'package:unand_space/repositories/community_repository.dart';
 import 'package:unand_space/screens/community/community_detail_screen.dart';
 import 'package:unand_space/screens/community/create_community_screen.dart';
 import 'package:unand_space/routes/app_routes.dart';
-import 'package:unand_space/theme/app_colors.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 import 'package:unand_space/theme/app_text_styles.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/viewmodels/community_membership_view_model.dart';
 import 'package:unand_space/viewmodels/notification_view_model.dart';
 import 'package:unand_space/widgets/app_bottom_nav.dart';
+import 'package:unand_space/widgets/community/category_badge.dart';
 import 'package:unand_space/widgets/community/community_avatar.dart';
 import 'package:unand_space/widgets/community/community_join_button.dart';
 
-/// Lebar maksimum konten: cukup lebar untuk web, tetap pas di ponsel.
-const double _kMaxContentWidth = 1280;
+/// Warna adaptif untuk halaman Jelajah Komunitas.
+/// Mode gelap menggunakan hitam murni, bukan hijau gelap.
+extension _CommunityExploreTheme on BuildContext {
+  bool get _isExploreDark => Theme.of(this).brightness == Brightness.dark;
 
-/// Batas lebar konten (bukan lebar layar) untuk berpindah jumlah kolom.
-const double _kTwoColumnBreakpoint = 560;
-const double _kThreeColumnBreakpoint = 900;
+  Color get _exploreBackground =>
+      _isExploreDark ? Colors.black : const Color(0xFFF8F9FF);
 
-/// Lebar layar (bukan konten) mulai dari mana tampilan diperbesar.
-const double _kWideScreenWidth = 900;
+  Color get _exploreSurface =>
+      _isExploreDark ? const Color(0xFF121212) : Colors.white;
 
-/// Gabungkan komunitas dari repository dengan data dummy (tanpa duplikat id).
-/// Hapus pemanggilan ini kalau dummy sudah dipindah ke CommunityRepository.
-List<Community> _withDummy(List<Community> fromRepo) {
-  final ids = fromRepo.map((c) => c.id).toSet();
-  return [
-    ...fromRepo,
-    ...kDummyCommunities.where((c) => !ids.contains(c.id)),
-  ];
+  Color get _exploreChip =>
+      _isExploreDark ? const Color(0xFF252525) : const Color(0xFFE5EDFF);
+
+  Color get _exploreOutline =>
+      _isExploreDark ? const Color(0xFF383838) : const Color(0xFFDDE3EE);
+
+  Color get _explorePrimary =>
+      _isExploreDark ? const Color(0xFF66BB6A) : const Color(0xFF00601F);
+
+  Color get _exploreTextPrimary =>
+      _isExploreDark ? const Color(0xFFF5F5F5) : const Color(0xFF0B1C30);
+
+  Color get _exploreTextSecondary =>
+      _isExploreDark ? const Color(0xFFBDBDBD) : const Color(0xFF5B6472);
+
+  Color get _exploreTextHint =>
+      _isExploreDark ? const Color(0xFF888888) : const Color(0xFFC4CAD4);
 }
 
-/// Titik awal workflow Buat Komunitas.
+const double _kMaxContentWidth = 1280;
+const double _kTwoColumnBreakpoint = 560;
+const double _kThreeColumnBreakpoint = 900;
+const double _kWideScreenWidth = 900;
+
+/// Gabungkan data repository dan data dummy tanpa duplikasi ID.
+List<Community> _withDummy(List<Community> fromRepo) {
+  final ids = fromRepo.map((c) => c.id).toSet();
+
+  return [...fromRepo, ...kDummyCommunities.where((c) => !ids.contains(c.id))];
+}
+
+/// Label singkat untuk badge kategori di kartu komunitas.
+String _shortCategoryLabel(CommunityCategory category) {
+  switch (category) {
+    case CommunityCategory.hima:
+      return 'HIMA';
+    case CommunityCategory.bem:
+      return 'Fakultas';
+    case CommunityCategory.ukm:
+      return 'UKM Kampus';
+    case CommunityCategory.studyGroup:
+      return 'Belajar & Riset';
+    case CommunityCategory.hobby:
+      return 'Minat & Hobi';
+  }
+}
+
 class CommunityExploreScreen extends StatefulWidget {
-  const CommunityExploreScreen({super.key});
+  final bool showBottomNav;
+  const CommunityExploreScreen({super.key, this.showBottomNav = true});
 
   @override
   State<CommunityExploreScreen> createState() => _CommunityExploreScreenState();
@@ -67,7 +105,7 @@ class _CommunityExploreScreenState extends State<CommunityExploreScreen> {
         builder: (_) => CommunityDetailScreen(community: community),
       ),
     );
-    // Detail bisa mengubah atau menghapus komunitas, jadi muat ulang daftar.
+
     if (mounted) _reload();
   }
 
@@ -75,10 +113,15 @@ class _CommunityExploreScreenState extends State<CommunityExploreScreen> {
     final result = await Navigator.of(context).push<CommunityFormResult>(
       MaterialPageRoute(builder: (_) => const CreateCommunityScreen()),
     );
+
     if (!mounted) return;
+
     _reload();
+
     final created = result?.community;
-    if (created != null) await _openDetail(created);
+    if (created != null) {
+      await _openDetail(created);
+    }
   }
 
   void _onNavTap(int index) {
@@ -87,14 +130,17 @@ class _CommunityExploreScreenState extends State<CommunityExploreScreen> {
         Navigator.of(context)
             .pushNamedAndRemoveUntil<void>(AppRoutes.home, (_) => false);
         return;
+
       case 1:
         return;
+
       case 2:
         Navigator.pushNamed(context, AppRoutes.notification);
         return;
+
       case 3:
         Navigator.of(context)
-            .pushNamed<void>(AppRoutes.profile, arguments: UserProfile.demo);
+            .pushNamed<void>(AppRoutes.profile, arguments: UserProfile.current);
         return;
     }
   }
@@ -102,9 +148,11 @@ class _CommunityExploreScreenState extends State<CommunityExploreScreen> {
   Future<void> _openCreateThread() async {
     final created = await Navigator.of(context).pushNamed<ThreadPost>(
       AppRoutes.createThread,
-      arguments: UserProfile.demo,
+      arguments: UserProfile.current,
     );
+
     if (!mounted || created == null) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Postingan berhasil dibuat!'),
@@ -116,15 +164,15 @@ class _CommunityExploreScreenState extends State<CommunityExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= _kWideScreenWidth;
+
     final unread = context.watch<NotificationViewModel>().unreadCount;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context._exploreBackground,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: _kMaxContentWidth,
-            ),
+            constraints: const BoxConstraints(maxWidth: _kMaxContentWidth),
             child: Column(
               children: [
                 Padding(
@@ -134,8 +182,10 @@ class _CommunityExploreScreenState extends State<CommunityExploreScreen> {
                       Expanded(
                         child: Text(
                           'Jelajah Komunitas',
-                          style: AppTextStyles.appBarTitle
-                              .copyWith(fontSize: wide ? 24 : null),
+                          style: AppTextStyles.appBarTitle.copyWith(
+                            fontSize: wide ? 24 : null,
+                            color: context._exploreTextPrimary,
+                          ),
                         ),
                       ),
                       FilledButton.icon(
@@ -143,7 +193,8 @@ class _CommunityExploreScreenState extends State<CommunityExploreScreen> {
                         icon: const Icon(Icons.add, size: 18),
                         label: const Text('Buat', style: AppTextStyles.button),
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: context._explorePrimary,
+                          foregroundColor: context.adaptiveOnPrimary,
                           shape: const StadiumBorder(),
                         ),
                       ),
@@ -157,14 +208,17 @@ class _CommunityExploreScreenState extends State<CommunityExploreScreen> {
                       if (snap.connectionState != ConnectionState.done) {
                         return const Center(child: CircularProgressIndicator());
                       }
+
                       if (snap.hasError) {
                         return Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text(
+                              Text(
                                 'Gagal memuat komunitas',
-                                style: AppTextStyles.body,
+                                style: AppTextStyles.body(context).copyWith(
+                                  color: context._exploreTextSecondary,
+                                ),
                               ),
                               TextButton(
                                 onPressed: _reload,
@@ -174,6 +228,7 @@ class _CommunityExploreScreenState extends State<CommunityExploreScreen> {
                           ),
                         );
                       }
+
                       return _ExploreBody(
                         communities: _withDummy(snap.data ?? const []),
                         onOpen: _openDetail,
@@ -186,32 +241,31 @@ class _CommunityExploreScreenState extends State<CommunityExploreScreen> {
           ),
         ),
       ),
-      // Di layar lebar, menu bawah dibatasi selebar konten dan di tengah,
-      // supaya ikonnya tidak tersebar sampai ke tepi layar.
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.outline)),
-        ),
-        child: Align(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _kMaxContentWidth),
-            child: AppBottomNav(
-              currentIndex: 1,
-              unreadCount: unread,
-              onTap: _onNavTap,
-              onCreate: _openCreateThread,
-            ),
-          ),
-        ),
-      ),
+      bottomNavigationBar: widget.showBottomNav
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: context._exploreSurface,
+                border: Border(top: BorderSide(color: context._exploreOutline)),
+              ),
+              child: Align(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(maxWidth: _kMaxContentWidth),
+                  child: AppBottomNav(
+                    currentIndex: 1,
+                    unreadCount: unread,
+                    onTap: _onNavTap,
+                    onCreate: _openCreateThread,
+                  ),
+                ),
+              ),
+            )
+          : null,
     );
   }
 }
 
-/// Filter kategori pada chip di bawah kolom cari.
-/// Semua kategori di [CommunityCategory] punya chip sendiri.
 enum _CategoryFilter {
   all('Semua', null),
   fakultas('Fakultas', CommunityCategory.bem),
@@ -221,6 +275,7 @@ enum _CategoryFilter {
   hobby('Minat & Hobi', CommunityCategory.hobby);
 
   const _CategoryFilter(this.label, this.category);
+
   final String label;
   final CommunityCategory? category;
 }
@@ -231,6 +286,7 @@ enum _SortMode {
   newest('Terbaru');
 
   const _SortMode(this.label);
+
   final String label;
 }
 
@@ -246,6 +302,7 @@ class _ExploreBody extends StatefulWidget {
 
 class _ExploreBodyState extends State<_ExploreBody> {
   final _searchCtrl = TextEditingController();
+
   String _query = '';
   _CategoryFilter _filter = _CategoryFilter.all;
   _SortMode _sort = _SortMode.popular;
@@ -256,41 +313,43 @@ class _ExploreBodyState extends State<_ExploreBody> {
     super.dispose();
   }
 
-  List<Community> _visible(CommunityMembershipViewModel vm) {
-    final q = _query.trim().toLowerCase();
-    final list = widget.communities.where((c) {
-      if (_filter.category != null && c.category != _filter.category) {
-        return false;
-      }
-      if (q.isEmpty) return true;
-      return c.name.toLowerCase().contains(q) ||
-          c.description.toLowerCase().contains(q) ||
-          c.category.label.toLowerCase().contains(q);
+  List<Community> _filteredCommunities() {
+    final query = _query.trim().toLowerCase();
+
+    final result = widget.communities.where((community) {
+      final matchesQuery =
+          query.isEmpty ||
+          community.name.toLowerCase().contains(query) ||
+          community.description.toLowerCase().contains(query);
+
+      final matchesCategory =
+          _filter.category == null || community.category == _filter.category;
+
+      return matchesQuery && matchesCategory;
     }).toList();
 
     switch (_sort) {
       case _SortMode.popular:
-        list.sort(
-            (a, b) => vm.memberCountOf(b).compareTo(vm.memberCountOf(a)));
+        result.sort((a, b) => b.memberCount.compareTo(a.memberCount));
+        break;
+
       case _SortMode.name:
-        list.sort(
-            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        result.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+        break;
+
       case _SortMode.newest:
-        list.sort((a, b) {
-          final ad = a.createdAt;
-          final bd = b.createdAt;
-          if (ad == null && bd == null) return 0;
-          if (ad == null) return 1;
-          if (bd == null) return -1;
-          return bd.compareTo(ad);
-        });
+        result.sort((a, b) => b.id.compareTo(a.id));
+        break;
     }
-    return list;
+
+    return result;
   }
 
   void _openMyCommunities() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      MaterialPageRoute(
         builder: (_) => _MyCommunitiesScreen(
           communities: widget.communities,
           onOpen: widget.onOpen,
@@ -299,22 +358,15 @@ class _ExploreBodyState extends State<_ExploreBody> {
     );
   }
 
-  void _clearSearch() {
-    _searchCtrl.clear();
-    setState(() => _query = '');
-  }
-
   @override
   Widget build(BuildContext context) {
-    // Skala teks layar lebar diatur global di main.dart.
+    final membershipVM = context.watch<CommunityMembershipViewModel>();
     final wide = MediaQuery.sizeOf(context).width >= _kWideScreenWidth;
-    return _buildList(context, wide);
-  }
 
-  Widget _buildList(BuildContext context, bool wide) {
-    final vm = context.watch<CommunityMembershipViewModel>();
-    final mine = vm.memberOf(widget.communities);
-    final visible = _visible(vm);
+    final visible = _filteredCommunities();
+
+    final mine = membershipVM.memberOf(widget.communities)
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -326,45 +378,49 @@ class _ExploreBodyState extends State<_ExploreBody> {
       children: [
         TextField(
           controller: _searchCtrl,
-          onChanged: (v) => setState(() => _query = v),
-          textInputAction: TextInputAction.search,
+          onChanged: (value) {
+            setState(() {
+              _query = value;
+            });
+          },
+          style: TextStyle(color: context._exploreTextPrimary),
           decoration: InputDecoration(
-            hintText: 'Cari komunitas, himpunan, atau UKM...',
-            hintStyle: AppTextStyles.helper,
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_query.isNotEmpty)
-                  IconButton(
-                    tooltip: 'Hapus pencarian',
-                    icon: const Icon(Icons.close),
-                    onPressed: _clearSearch,
-                  ),
-                PopupMenuButton<_SortMode>(
-                  tooltip: 'Urutkan',
-                  icon: const Icon(Icons.tune),
-                  onSelected: (m) => setState(() => _sort = m),
-                  itemBuilder: (_) => [
-                    for (final m in _SortMode.values)
-                      CheckedPopupMenuItem<_SortMode>(
-                        value: m,
-                        checked: _sort == m,
-                        child: Text(m.label),
-                      ),
-                  ],
-                ),
-              ],
+            hintText: 'Cari komunitas...',
+            hintStyle: TextStyle(color: context._exploreTextHint),
+            prefixIcon: Icon(
+              Icons.search,
+              color: context._exploreTextSecondary,
             ),
+            suffixIcon: _query.isNotEmpty
+                ? IconButton(
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      setState(() {
+                        _query = '';
+                      });
+                    },
+                    icon: Icon(
+                      Icons.close,
+                      color: context._exploreTextSecondary,
+                    ),
+                  )
+                : null,
             filled: true,
-            fillColor: AppColors.surfaceTint,
+            fillColor: context._exploreSurface,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-              borderSide: const BorderSide(color: AppColors.outline),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+              borderSide: BorderSide(color: context._exploreOutline),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-              borderSide: const BorderSide(color: AppColors.outline),
+              borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+              borderSide: BorderSide(color: context._exploreOutline),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+              borderSide: BorderSide(
+                color: context._explorePrimary,
+                width: 1.5,
+              ),
             ),
           ),
         ),
@@ -373,131 +429,140 @@ class _ExploreBodyState extends State<_ExploreBody> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (final f in _CategoryFilter.values)
+              for (final category in _CategoryFilter.values)
                 _FilterChip(
-                  f.label,
-                  selected: _filter == f,
-                  onTap: () => setState(() => _filter = f),
+                  category.label,
+                  selected: _filter == category,
+                  onTap: () {
+                    setState(() {
+                      _filter = category;
+                    });
+                  },
                 ),
             ],
           ),
         ),
-        const SizedBox(height: AppSpacing.xl),
-
-        // ─── Komunitas Saya ──────────────────────────────────────────────
-        Row(
-          children: [
-            const Icon(Icons.stars_outlined, color: AppColors.primary),
-            const SizedBox(width: AppSpacing.sm),
-            const Expanded(
-              child: Text(
-                'Komunitas Saya',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: mine.isEmpty ? null : _openMyCommunities,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                minimumSize: const Size(0, 36),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: Text(
-                'Lihat Semua (${mine.length})',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        ),
         const SizedBox(height: AppSpacing.md),
-        if (mine.isEmpty)
-          const Text(
-            'Kamu belum bergabung ke komunitas mana pun. Pilih komunitas di bawah atau tekan + Buat.',
-            style: AppTextStyles.body,
-          )
-        else
-          LayoutBuilder(
-            builder: (context, box) {
-              if (box.maxWidth >= _kTwoColumnBreakpoint) {
-                // Web / tablet: tampilkan semua kartu, tanpa geser horizontal.
-                return Wrap(
-                  spacing: AppSpacing.md,
-                  runSpacing: AppSpacing.md,
-                  children: [
-                    for (final c in mine)
-                      SizedBox(
-                        height: wide ? 172 : 140,
-                        child: _MyCommunityCard(
-                          community: c,
-                          memberCount: vm.memberCountOf(c),
-                          width: wide ? 270 : 220,
-                          large: wide,
-                          onTap: () => widget.onOpen(c),
-                        ),
-                      ),
-                  ],
-                );
-              }
-              // Ponsel: satu baris kartu yang bisa digeser ke samping.
-              final cardWidth = box.maxWidth * 0.4;
-              return SizedBox(
-                height: 132,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: mine.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(width: AppSpacing.md),
-                  itemBuilder: (_, i) => _MyCommunityCard(
-                    community: mine[i],
-                    memberCount: vm.memberCountOf(mine[i]),
-                    width: cardWidth,
-                    onTap: () => widget.onOpen(mine[i]),
+
+        // --- SECTION: Komunitas Saya (hanya muncul kalau sudah bergabung) ---
+        if (mine.isNotEmpty) ...[
+          Row(
+            children: [
+              Icon(Icons.stars, color: context._explorePrimary, size: 20),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  'Komunitas Saya',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: context._exploreTextPrimary,
                   ),
                 ),
-              );
-            },
+              ),
+              TextButton(
+                onPressed: _openMyCommunities,
+                child: Text(
+                  'Lihat Semua (${mine.length})',
+                  style: TextStyle(
+                    color: context._explorePrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
           ),
-        const SizedBox(height: AppSpacing.xl),
+          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            height: 128,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: mine.length,
+              itemBuilder: (context, index) {
+                final community = mine[index];
+                return Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.md),
+                  child: _MyCommunityCard(
+                    community: community,
+                    memberCount: membershipVM.memberCountOf(community),
+                    onTap: () => widget.onOpen(community),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+        ],
 
-        // ─── Temukan Komunitas ───────────────────────────────────────────
+        // --- SECTION: Temukan Komunitas ---
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 'Temukan Komunitas',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
+                  color: context._exploreTextPrimary,
                 ),
               ),
             ),
-            Text(
-              '${visible.length} komunitas',
-              style: AppTextStyles.helper,
+            PopupMenuButton<_SortMode>(
+              tooltip: 'Urutkan komunitas',
+              initialValue: _sort,
+              onSelected: (value) {
+                setState(() {
+                  _sort = value;
+                });
+              },
+              icon: Icon(Icons.sort, color: context._exploreTextPrimary),
+              color: context._exploreSurface,
+              itemBuilder: (context) => [
+                for (final mode in _SortMode.values)
+                  PopupMenuItem(
+                    value: mode,
+                    child: Text(
+                      mode.label,
+                      style: TextStyle(color: context._exploreTextPrimary),
+                    ),
+                  ),
+              ],
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
         if (visible.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-            child: Center(
-              child: Text(
-                'Komunitas tidak ditemukan.',
-                style: AppTextStyles.body,
-              ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.search_off,
+                  size: 42,
+                  color: context._exploreTextSecondary,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Komunitas tidak ditemukan',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: context._exploreTextPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Coba kata kunci atau kategori lain.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: context._exploreTextSecondary),
+                ),
+              ],
             ),
           )
         else
           _CommunityGrid(
             communities: visible,
-            memberCountOf: vm.memberCountOf,
+            memberCountOf: membershipVM.memberCountOf,
             onOpen: widget.onOpen,
             large: wide,
           ),
@@ -506,12 +571,70 @@ class _ExploreBodyState extends State<_ExploreBody> {
   }
 }
 
-/// Halaman "Lihat Semua" untuk komunitas yang diikuti pengguna.
-class _MyCommunitiesScreen extends StatelessWidget {
-  const _MyCommunitiesScreen({
-    required this.communities,
-    required this.onOpen,
+/// Kartu kecil untuk baris horizontal "Komunitas Saya".
+class _MyCommunityCard extends StatelessWidget {
+  const _MyCommunityCard({
+    required this.community,
+    required this.memberCount,
+    required this.onTap,
   });
+
+  final Community community;
+  final int memberCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: context._exploreSurface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+        side: BorderSide(color: context._exploreOutline),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 120,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CommunityAvatar(community: community, radius: 20),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  community.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: context._exploreTextPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$memberCount Anggota',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: context._exploreTextSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MyCommunitiesScreen extends StatelessWidget {
+  const _MyCommunitiesScreen({required this.communities, required this.onOpen});
 
   final List<Community> communities;
   final ValueChanged<Community> onOpen;
@@ -519,15 +642,21 @@ class _MyCommunitiesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<CommunityMembershipViewModel>();
+
     final mine = vm.memberOf(communities)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
     final wide = MediaQuery.sizeOf(context).width >= _kWideScreenWidth;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context._exploreBackground,
       appBar: AppBar(
-        title: Text('Komunitas Saya (${mine.length})'),
-        backgroundColor: AppColors.background,
+        title: Text(
+          'Komunitas Saya (${mine.length})',
+          style: TextStyle(color: context._exploreTextPrimary),
+        ),
+        backgroundColor: context._exploreBackground,
+        foregroundColor: context._exploreTextPrimary,
         elevation: 0,
       ),
       body: SafeArea(
@@ -535,13 +664,13 @@ class _MyCommunitiesScreen extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _kMaxContentWidth),
             child: mine.isEmpty
-                ? const Center(
+                ? Center(
                     child: Padding(
-                      padding: EdgeInsets.all(AppSpacing.xl),
+                      padding: const EdgeInsets.all(AppSpacing.xl),
                       child: Text(
                         'Kamu belum bergabung ke komunitas mana pun.',
                         textAlign: TextAlign.center,
-                        style: AppTextStyles.body,
+                        style: TextStyle(color: context._exploreTextSecondary),
                       ),
                     ),
                   )
@@ -579,9 +708,11 @@ class _FilterChip extends StatelessWidget {
         onPressed: onTap,
         labelStyle: TextStyle(
           fontWeight: FontWeight.w600,
-          color: selected ? AppColors.onPrimary : AppColors.textPrimary,
+          color: selected ? context.adaptiveOnPrimary : context._exploreTextPrimary,
         ),
-        backgroundColor: selected ? AppColors.primary : AppColors.chip,
+        backgroundColor: selected
+            ? context._explorePrimary
+            : context._exploreChip,
         side: BorderSide.none,
         shape: const StadiumBorder(),
       ),
@@ -589,64 +720,6 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-class _MyCommunityCard extends StatelessWidget {
-  const _MyCommunityCard({
-    required this.community,
-    required this.memberCount,
-    required this.width,
-    required this.onTap,
-    this.large = false,
-  });
-
-  final Community community;
-  final int memberCount;
-  final double width;
-  final VoidCallback onTap;
-  final bool large;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      child: Material(
-        color: AppColors.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-          side: const BorderSide(color: AppColors.outline),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                CommunityAvatar(community: community, radius: large ? 30 : 22),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  community.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                Text(
-                  '$memberCount Anggota',
-                  style: AppTextStyles.helper,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Daftar komunitas responsif: 1 kolom di ponsel, 2 di tablet, 3 di web lebar.
 class _CommunityGrid extends StatelessWidget {
   const _CommunityGrid({
     required this.communities,
@@ -667,11 +740,14 @@ class _CommunityGrid extends StatelessWidget {
         final columns = box.maxWidth >= _kThreeColumnBreakpoint
             ? 3
             : box.maxWidth >= _kTwoColumnBreakpoint
-                ? 2
-                : 1;
+            ? 2
+            : 1;
+
         final rows = <Widget>[];
+
         for (var i = 0; i < communities.length; i += columns) {
           final slice = communities.skip(i).take(columns).toList();
+
           rows.add(
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -698,14 +774,13 @@ class _CommunityGrid extends StatelessWidget {
             ),
           );
         }
+
         return Column(children: rows);
       },
     );
   }
 }
 
-/// Kartu komunitas pada daftar "Temukan Komunitas", lengkap dengan tombol
-/// Gabung / Bergabung. [large] dipakai di layar lebar (web).
 class _CommunityTile extends StatelessWidget {
   const _CommunityTile({
     required this.community,
@@ -722,11 +797,11 @@ class _CommunityTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.surface,
+      color: context._exploreSurface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        side: const BorderSide(color: AppColors.outline),
+        side: BorderSide(color: context._exploreOutline),
       ),
       child: InkWell(
         onTap: onTap,
@@ -741,44 +816,47 @@ class _CommunityTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      community.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: large ? 16 : null,
-                        color: AppColors.textPrimary,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            community.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: large ? 16 : null,
+                              color: context._exploreTextPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Flexible(
+                          child: CategoryBadge(
+                            label: _shortCategoryLabel(community.category),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(
                       community.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.helper,
+                      style: TextStyle(color: context._exploreTextSecondary),
                     ),
                     SizedBox(height: large ? AppSpacing.md : AppSpacing.sm),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                community.category.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.helper,
-                              ),
-                              Text(
-                                '$memberCount Anggota',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.helper,
-                              ),
-                            ],
+                          child: Text(
+                            '$memberCount Anggota',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: context._exploreTextSecondary,
+                            ),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),

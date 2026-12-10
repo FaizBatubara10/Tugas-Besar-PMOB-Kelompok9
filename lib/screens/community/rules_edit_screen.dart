@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/models/community.dart';
 import 'package:unand_space/repositories/community_repository.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 import 'package:unand_space/theme/app_text_styles.dart';
 import 'package:unand_space/viewmodels/community_rules_provider.dart';
@@ -81,9 +81,9 @@ class _RulesViewState extends State<_RulesView> {
     final p = context.watch<CommunityRulesProvider>();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: context.adaptiveBackground,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: context.adaptiveBackground,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 1,
         leading: IconButton(
@@ -100,18 +100,18 @@ class _RulesViewState extends State<_RulesView> {
               child: FilledButton(
                 onPressed: p.canSubmit ? _save : null,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  disabledBackgroundColor: AppColors.disabledSurface,
-                  disabledForegroundColor: AppColors.disabledText,
+                  backgroundColor: context.adaptivePrimary,
+                  disabledBackgroundColor: context.adaptiveDisabledSurface,
+                  disabledForegroundColor: context.adaptiveDisabledText,
                   shape: const StadiumBorder(),
                 ),
                 child: p.isSubmitting
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.onPrimary,
+                          color: context.adaptiveOnPrimary,
                         ),
                       )
                     : const Text('Simpan', style: AppTextStyles.button),

@@ -1,5 +1,5 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
-
 import '../data/thread_repository.dart';
 import '../models/thread_post.dart';
 import '../models/user_profile.dart';
@@ -8,9 +8,12 @@ import '../viewmodels/notification_view_model.dart';
 import 'package:provider/provider.dart';
 import '../viewmodels/home_view_model.dart';
 import '../viewmodels/hidden_content_view_model.dart';
+import '../viewmodels/profile_view_model.dart';
 import 'thread_detail_screen.dart';
 import 'create_thread_screen.dart';
+import 'main_shell.dart';
 import '../theme/app_theme.dart';
+import '../utils/image_source.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/state_views.dart';
@@ -20,29 +23,83 @@ import 'search_screen.dart';
 class HomeScreen extends StatefulWidget {
   // Data pengguna yang sedang login
   final UserProfile currentUser;
-  const HomeScreen({super.key, required this.currentUser});
+  final bool showBottomNav;
+  final ValueNotifier<int>? externalRefreshTrigger;
+  final ValueNotifier<int>? scrollToTopTrigger;
+  const HomeScreen({
+    super.key,
+    required this.currentUser,
+    this.showBottomNav = true,
+    this.externalRefreshTrigger,
+    this.scrollToTopTrigger,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-    late final HomeViewModel _viewModel = HomeViewModel(
-    hiddenContent: context.read<HiddenContentViewModel>(),
-  );
-  final _scrollController = ScrollController();
+  HomeViewModel? _vm;
+  ScrollController? _sc;
+
+  HomeViewModel get _viewModel {
+    var vm = _vm;
+    if (vm == null) {
+      vm = HomeViewModel(
+        hiddenContent: context.read<HiddenContentViewModel>(),
+      )..loadThreads();
+      _vm = vm;
+    }
+    return vm;
+  }
+
+  ScrollController get _scrollController => _sc ??= ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _viewModel.loadThreads();
+    // Samakan data profil dengan akun yang sedang login (hanya sekali).
+    context.read<ProfileViewModel>().seedFrom(widget.currentUser.name);
+    _viewModel;
+    widget.externalRefreshTrigger?.addListener(_onExternalThreadCreated);
+    widget.scrollToTopTrigger?.addListener(_scrollToTop);
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.externalRefreshTrigger != widget.externalRefreshTrigger) {
+      oldWidget.externalRefreshTrigger?.removeListener(_onExternalThreadCreated);
+      widget.externalRefreshTrigger?.addListener(_onExternalThreadCreated);
+    }
+    if (oldWidget.scrollToTopTrigger != widget.scrollToTopTrigger) {
+      oldWidget.scrollToTopTrigger?.removeListener(_scrollToTop);
+      widget.scrollToTopTrigger?.addListener(_scrollToTop);
+    }
   }
 
   @override
   void dispose() {
-    _scrollController.dispose();
-    _viewModel.dispose();
+    widget.externalRefreshTrigger?.removeListener(_onExternalThreadCreated);
+    widget.scrollToTopTrigger?.removeListener(_scrollToTop);
+    _sc?.dispose();
+    _vm?.dispose();
     super.dispose();
+  }
+
+  void _onExternalThreadCreated() {
+    if (!mounted) return;
+    _viewModel.onThreadCreated();
+    _scrollToTop();
+  }
+
+  void _scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   Future<void> _openCreateForm() async {
@@ -132,19 +189,32 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _onNavTap(int index) {
+    final shell = MainShell.maybeOf(context);
+    if (shell != null) {
+      shell.setTab(index);
+      return;
+    }
     if (index == 0) return; // sudah di Beranda
     if (index == 1) {
-      Navigator.pushNamed(context, AppRoutes.communities);
+      Navigator.of(context).pushNamedAndRemoveUntil<void>(
+        AppRoutes.communities,
+        (_) => false,
+        arguments: widget.currentUser,
+      );
       return;
     }
     if (index == 2) {
-      Navigator.pushNamed(context, AppRoutes.notification);
+      Navigator.of(context).pushNamedAndRemoveUntil<void>(
+        AppRoutes.notification,
+        (_) => false,
+        arguments: widget.currentUser,
+      );
       return;
     }
     if (index == 3) {
-      Navigator.pushNamed(
-        context,
+      Navigator.of(context).pushNamedAndRemoveUntil<void>(
         AppRoutes.profile,
+        (_) => false,
         arguments: widget.currentUser,
       );
       return;
@@ -170,143 +240,246 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Nama sapaan diambil dari data profil pengguna.
+    final fullName = context.watch<ProfileViewModel>().profile.fullName;
+    final dark = context.isDarkMode;
+    final topPad = MediaQuery.paddingOf(context).top;
+    final statusBarColor =
+        dark ? AppColors.darkPrimaryContainer : AppColors.primary;
+
     return ListenableBuilder(
       listenable: _viewModel,
       builder: (context, _) => Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              _buildHeader(),
-              _buildSearch(),
-              _buildTabs(),
-              _buildFilterChips(),
-              Expanded(child: _buildContent()),
-            ],
-          ),
+        backgroundColor: dark ? null : AppColors.surfaceAlt,
+        body: Column(
+          children: [
+            // Area status bar tetap rapi saat header hijau menyusut ke atas
+            Container(height: topPad, color: statusBarColor),
+            Expanded(
+              child: RefreshIndicator(
+                color: context.adaptivePrimary,
+                onRefresh: () async => _viewModel.refreshThreads(),
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: _buildHeader(fullName),
+                    ),
+                    SliverPersistentHeader(
+                      pinned: true,
+                      delegate: _FilterBarDelegate(
+                        backgroundColor:
+                            dark ? AppColors.darkBackground : AppColors.surfaceAlt,
+                        child: _buildFilterChips(),
+                      ),
+                    ),
+                    ..._buildContentSlivers(),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-        bottomNavigationBar: AppBottomNav(
-          currentIndex: 0,
-          unreadCount: context.watch<NotificationViewModel>().unreadCount,
-          onTap: _onNavTap,
-          onCreate: _openCreateForm,
-        ),
+        bottomNavigationBar: widget.showBottomNav
+            ? AppBottomNav(
+                currentIndex: 0,
+                unreadCount:
+                    context.watch<NotificationViewModel>().unreadCount,
+                onTap: _onNavTap,
+                onCreate: _openCreateForm,
+              )
+            : null,
       ),
     );
   }
 
-  Widget _buildHeader() {
+  String _firstName(String fullName) {
+    final parts = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    return parts.isEmpty ? '' : parts.first;
+  }
+
+  /// Blok header: logo, sapaan, avatar, pencarian, dan tab dalam satu
+  /// area gradien hijau yang otomatis ikut menyusut ke atas saat di-scroll.
+  Widget _buildHeader(String fullName) {
+    final dark = context.isDarkMode;
+    final firstName = _firstName(fullName);
+    final greeting = firstName.isEmpty ? 'Halo 👋' : 'Halo, $firstName 👋';
+    final onHeader = dark ? AppColors.darkTextPrimary : Colors.white;
+
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? const [AppColors.darkPrimaryContainer, AppColors.darkSurface]
+              : const [AppColors.primary, AppColors.accent],
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+      ),
+      child: Column(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.avatarBg,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.school_outlined, color: AppColors.primary),
-          ),
-          const SizedBox(width: 10),
-          const Text(
-            'UnandSpace',
-            style: TextStyle(
-              fontSize: AppTypography.pageTitle,
-              fontWeight: FontWeight.w800,
-              color: AppColors.primary,
-            ),
-          ),
-          const Spacer(),
-          PopupMenuButton<String>(
-            onSelected: (_) => _viewModel.toggleSimulateError(),
-            itemBuilder: (context) => [
-              CheckedPopupMenuItem(
-                value: 'error',
-                checked: _viewModel.simulateError,
-                child: const Text('Simulasikan error kirim'),
+          Row(
+            children: [
+              ClipOval(
+                child: Image.asset(
+                  'assets/images/logo.png',
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => Container(
+                    width: 44,
+                    height: 44,
+                    color: Colors.white,
+                    child: const Icon(Icons.school, color: AppColors.primary),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'UnandSpace',
+                      style: TextStyle(
+                        fontSize: AppTypography.pageTitle,
+                        fontWeight: FontWeight.w800,
+                        color: onHeader,
+                      ),
+                    ),
+                    Text(
+                      greeting,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppTypography.label,
+                        color: onHeader.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Menu debug hanya tampil pada mode debug.
+              if (kDebugMode)
+                PopupMenuButton<String>(
+                  onSelected: (_) => _viewModel.toggleSimulateError(),
+                  itemBuilder: (context) => [
+                    CheckedPopupMenuItem(
+                      value: 'error',
+                      checked: _viewModel.simulateError,
+                      child: const Text('Simulasikan error kirim'),
+                    ),
+                  ],
+                  tooltip: 'Menu lainnya',
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Icon(Icons.more_vert, color: onHeader),
+                  ),
+                ),
+              const SizedBox(width: 4),
+              Builder(
+                builder: (context) {
+                  final avatarAsset =
+                      context.watch<ProfileViewModel>().profile.avatarAsset;
+                  final avatarProvider = imageProviderFor(avatarAsset);
+                  return GestureDetector(
+                    onTap: () => _onNavTap(3),
+                    child: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: Colors.white.withValues(alpha: 0.22),
+                      backgroundImage: avatarProvider,
+                      child: avatarProvider != null
+                          ? null
+                          : Text(
+                              UserProfile.initialsOf(fullName),
+                              style: TextStyle(
+                                color: onHeader,
+                                fontWeight: FontWeight.w800,
+                                fontSize: AppTypography.label,
+                              ),
+                            ),
+                    ),
+                  );
+                },
               ),
             ],
-            tooltip: 'Menu lainnya',
-            child: const Icon(Icons.more_vert, color: AppColors.textMuted),
           ),
+          const SizedBox(height: 14),
+          _buildSearch(),
+          const SizedBox(height: 12),
+          _buildTabs(onHeader),
         ],
       ),
     );
   }
 
   Widget _buildSearch() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: SizedBox(
-              height: 40,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: _openSearch,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: AppColors.chipBg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.search, color: AppColors.primary, size: 20),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'Cari topik, mata kuliah, komunitas...',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: AppTypography.body,
-                          ),
-                        ),
-                      ),
-                    ],
+    final dark = context.isDarkMode;
+    return Material(
+      color: dark ? AppColors.darkSurfaceVariant : Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: _openSearch,
+        child: SizedBox(
+          height: 44,
+          child: Row(
+            children: [
+              const SizedBox(width: 12),
+              Icon(Icons.search, color: context.adaptivePrimary, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Cari topik, mata kuliah, komunitas...',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: context.adaptiveTextSecondary,
+                    fontSize: AppTypography.body,
                   ),
                 ),
               ),
-            ),
+              IconButton(
+                tooltip: 'Filter',
+                onPressed: () => _showSoon('Filter lanjutan belum tersedia.'),
+                icon: Icon(
+                  Icons.tune,
+                  size: 20,
+                  color: context.adaptiveTextSecondary,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 10),
-          IconButton.outlined(
-            tooltip: 'Filter',
-            onPressed: () => _showSoon('Filter lanjutan belum tersedia.'),
-            icon: const Icon(Icons.tune, size: 18),
-            style: IconButton.styleFrom(
-              backgroundColor: AppColors.chipBg,
-              foregroundColor: AppColors.textDark,
-              side: const BorderSide(color: AppColors.border),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildTabs() {
+  Widget _buildTabs(Color onHeader) {
+    final dark = context.isDarkMode;
     Widget tab(int index, String label) {
       final selected = _viewModel.tabIndex == index;
+      final selectedBg = dark ? AppColors.darkPrimary : Colors.white;
+      final selectedFg = dark ? AppColors.darkOnPrimary : AppColors.primary;
       return Expanded(
-        child: InkWell(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: () => _viewModel.selectTab(index),
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
             padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: selected ? AppColors.primary : Colors.transparent,
-                  width: 2,
-                ),
-              ),
+              color: selected ? selectedBg : Colors.transparent,
+              borderRadius: BorderRadius.circular(11),
             ),
             child: Text(
               label,
@@ -314,7 +487,7 @@ class _HomeScreenState extends State<HomeScreen> {
               style: TextStyle(
                 fontSize: AppTypography.body,
                 fontWeight: FontWeight.w700,
-                color: selected ? AppColors.primary : AppColors.textMuted,
+                color: selected ? selectedFg : onHeader.withValues(alpha: 0.85),
               ),
             ),
           ),
@@ -322,8 +495,12 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Row(children: [tab(0, 'Untuk Anda'), tab(1, 'Diikuti')]),
     );
   }
@@ -335,30 +512,40 @@ class _HomeScreenState extends State<HomeScreen> {
       FeedFilter.terpopuler: 'Terpopuler',
       FeedFilter.belumTerjawab: 'Belum Terjawab',
     };
+    const icons = {
+      FeedFilter.terbaru: Icons.schedule,
+      FeedFilter.semuaKomunitas: Icons.groups_outlined,
+      FeedFilter.terpopuler: Icons.local_fire_department_outlined,
+      FeedFilter.belumTerjawab: Icons.help_outline,
+    };
     return SizedBox(
-      height: 44,
+      height: 52,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         itemCount: labels.length,
         separatorBuilder: (context, index) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final filter = FeedFilter.values[index];
           final selected = _viewModel.filter == filter;
+          final fg = selected
+              ? context.adaptiveOnPrimary
+              : context.adaptiveTextSecondary;
           return ChoiceChip(
+            avatar: Icon(icons[filter], size: 16, color: fg),
             label: Text(labels[filter]!),
             selected: selected,
             showCheckmark: false,
-            selectedColor: AppColors.primary,
-            backgroundColor: Colors.white,
+            selectedColor: context.adaptivePrimary,
+            backgroundColor: context.adaptiveSurface,
             side: BorderSide(
-              color: selected ? AppColors.primary : AppColors.border,
+              color: selected ? context.adaptivePrimary : context.adaptiveBorder,
             ),
             shape: const StadiumBorder(),
             labelStyle: TextStyle(
               fontSize: AppTypography.label,
               fontWeight: FontWeight.w600,
-              color: selected ? Colors.white : AppColors.textMuted,
+              color: fg,
             ),
             onSelected: (_) => _viewModel.selectFilter(filter),
           );
@@ -367,82 +554,149 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildContent() {
-    return switch (_viewModel.status) {
-      ViewStatus.loading => const LoadingView(message: 'Memuat utas...'),
-      ViewStatus.error => ErrorView(
-        message: _viewModel.errorMessage,
-        onRetry: _viewModel.loadThreads,
-      ),
-      ViewStatus.success => _buildFeed(),
-    };
+  List<Widget> _buildContentSlivers() {
+    switch (_viewModel.status) {
+      case ViewStatus.loading:
+        return const [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: LoadingView(message: 'Memuat utas...'),
+          ),
+        ];
+      case ViewStatus.error:
+        return [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: ErrorView(
+              message: _viewModel.errorMessage,
+              onRetry: _viewModel.loadThreads,
+            ),
+          ),
+        ];
+      case ViewStatus.success:
+        return _buildFeedSlivers();
+    }
   }
 
-  Widget _buildFeed() {
+  List<Widget> _buildFeedSlivers() {
     final threads = _viewModel.visibleThreads;
     if (threads.isEmpty) {
-      return EmptyView(
-        icon: Icons.forum_outlined,
-        message: _viewModel.emptyMessage,
-      );
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: EmptyView(
+            icon: Icons.forum_outlined,
+            message: _viewModel.emptyMessage,
+          ),
+        ),
+      ];
     }
-    return ListView.builder(
-      controller: _scrollController,
-      padding: const EdgeInsets.only(bottom: 16),
-      itemCount: threads.length + (_viewModel.hasMore ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index == threads.length) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Center(
-              child: _viewModel.isLoadingMore
-                  ? const CircularProgressIndicator()
-                  : _viewModel.loadMoreError != null
-                  ? Column(
-                      children: [
-                        Text(
-                          _viewModel.loadMoreError!,
-                          textAlign: TextAlign.center,
-                        ),
-                        TextButton(
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.only(top: 2, bottom: 16),
+        sliver: SliverList.builder(
+          itemCount: threads.length + (_viewModel.hasMore ? 1 : 0),
+          itemBuilder: (context, index) {
+            if (index == threads.length) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: _viewModel.isLoadingMore
+                      ? const CircularProgressIndicator()
+                      : _viewModel.loadMoreError != null
+                      ? Column(
+                          children: [
+                            Text(
+                              _viewModel.loadMoreError!,
+                              textAlign: TextAlign.center,
+                            ),
+                            TextButton(
+                              onPressed: _viewModel.loadMore,
+                              child: const Text('Coba lagi'),
+                            ),
+                          ],
+                        )
+                      : TextButton(
                           onPressed: _viewModel.loadMore,
-                          child: const Text('Coba lagi'),
+                          child: const Text('Muat utas lainnya'),
                         ),
-                      ],
-                    )
-                  : TextButton(
-                      onPressed: _viewModel.loadMore,
-                      child: const Text('Muat utas lainnya'),
-                    ),
-            ),
-          );
-        }
-        final t = threads[index];
-        final isOwnPost = t.authorName == widget.currentUser.name;
-        return ThreadCard(
-          thread: t,
-          isOwnPost: isOwnPost,
-          isFollowed: _viewModel.followed.contains(t.authorName),
-          onToggleFollow: () => _viewModel.toggleFollow(t.authorName),
-          onOpenDetails: () => _openThreadDetails(t),
-          onEdit: isOwnPost ? () => _editThread(t) : null,
-          onDelete: isOwnPost ? () => _deleteThread(t) : null,
-          onVote: isOwnPost
-              ? null
-              : (vote) async {
-                  final callbackContext = context;
-                  final error = await _viewModel.voteThread(
-                    threadId: t.id,
-                    userName: widget.currentUser.name,
-                    vote: vote,
-                  );
-                  if (!callbackContext.mounted) return;
-                  if (error != null) {
-                    AppSnackbar.showError(callbackContext, error);
-                  }
-                },
-        );
-      },
+                ),
+              );
+            }
+            final t = threads[index];
+            final isOwnPost = t.authorName == widget.currentUser.name;
+            return ThreadCard(
+              thread: t,
+              floating: true,
+              isOwnPost: isOwnPost,
+              isFollowed: _viewModel.followed.contains(t.authorName),
+              onToggleFollow: () => _viewModel.toggleFollow(t.authorName),
+              onOpenDetails: () => _openThreadDetails(t),
+              onEdit: isOwnPost ? () => _editThread(t) : null,
+              onDelete: isOwnPost ? () => _deleteThread(t) : null,
+              onVote: isOwnPost
+                  ? null
+                  : (vote) async {
+                      final callbackContext = context;
+                      final error = await _viewModel.voteThread(
+                        threadId: t.id,
+                        userName: widget.currentUser.name,
+                        vote: vote,
+                      );
+                      if (!callbackContext.mounted) return;
+                      if (error != null) {
+                        AppSnackbar.showError(callbackContext, error);
+                      }
+                    },
+            );
+          },
+        ),
+      ),
+    ];
+  }
+}
+
+class _FilterBarDelegate extends SliverPersistentHeaderDelegate {
+  final Color backgroundColor;
+  final Widget child;
+
+  const _FilterBarDelegate({
+    required this.backgroundColor,
+    required this.child,
+  });
+
+  @override
+  double get minExtent => 52;
+
+  @override
+  double get maxExtent => 52;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(
+      height: 52,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        boxShadow: overlapsContent
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
+      ),
+      child: child,
     );
+  }
+
+  @override
+  bool shouldRebuild(covariant _FilterBarDelegate oldDelegate) {
+    return true;
   }
 }

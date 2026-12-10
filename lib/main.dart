@@ -1,17 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/repositories/community_repository.dart';
-import 'package:unand_space/repositories/in_memory_community_repository.dart';
+import 'package:unand_space/repositories/http_community_repository.dart';
+import 'package:unand_space/repositories/http_report_repository.dart';
 import 'package:unand_space/repositories/report_repository.dart';
 import 'package:unand_space/viewmodels/community_membership_view_model.dart';
 import 'package:unand_space/viewmodels/hidden_content_view_model.dart';
 import 'package:unand_space/viewmodels/my_reports_view_model.dart';
 import 'package:unand_space/viewmodels/notification_view_model.dart';
 import 'package:unand_space/viewmodels/profile_view_model.dart';
+import 'package:unand_space/viewmodels/theme_view_model.dart';
+import 'notification_service.dart';
+import 'services/app_session.dart';
 import 'routes/app_routes.dart';
 import 'theme/app_theme.dart';
 
-void main() => runApp(const UnandSpaceApp());
+/// Dipakai untuk membuka halaman dari luar widget tree, yaitu saat pengguna
+/// mengetuk notifikasi di bilah notifikasi HP.
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+
+  await NotificationService.init(
+    onTap: (_) {
+      appNavigatorKey.currentState?.pushNamed(AppRoutes.notification);
+    },
+  );
+
+  runApp(const UnandSpaceApp());
+}
 
 /// Lebar maksimum seluruh aplikasi di layar lebar (web).
 const double _kAppMaxWidth = 1280;
@@ -22,17 +42,18 @@ const double _kWideScreenWidth = 900;
 /// Skala teks pada layar lebar.
 const double _kWideTextScale = 1.15;
 
-/// Membungkus semua halaman: konten di tengah dengan lebar maksimum, dan
-/// teks sedikit diperbesar di layar lebar. Di ponsel tidak ada yang berubah.
+/// Membungkus semua halaman dengan lebar maksimum yang responsif.
 Widget _responsiveShell(BuildContext context, Widget? child) {
   final mq = MediaQuery.of(context);
   final wide = mq.size.width >= _kWideScreenWidth;
+
   return ColoredBox(
     color: Theme.of(context).scaffoldBackgroundColor,
     child: LayoutBuilder(
       builder: (context, box) {
         final width =
             box.maxWidth < _kAppMaxWidth ? box.maxWidth : _kAppMaxWidth;
+
         return Center(
           child: SizedBox(
             width: width,
@@ -40,7 +61,9 @@ Widget _responsiveShell(BuildContext context, Widget? child) {
             child: MediaQuery(
               data: wide
                   ? mq.copyWith(
-                      textScaler: const TextScaler.linear(_kWideTextScale))
+                      textScaler:
+                          const TextScaler.linear(_kWideTextScale),
+                    )
                   : mq,
               child: child ?? const SizedBox.shrink(),
             ),
@@ -52,52 +75,87 @@ Widget _responsiveShell(BuildContext context, Widget? child) {
 }
 
 class UnandSpaceApp extends StatelessWidget {
-  const UnandSpaceApp({super.key, this.reportRepository});
+  const UnandSpaceApp({
+    super.key,
+    this.reportRepository,
+  });
 
   /// Boleh diganti saat pengujian; default memakai data demo.
   final ReportRepository? reportRepository;
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
+    // Tema berada di luar sesi supaya pilihan gelap/terang tidak hilang saat
+    // logout. Semua provider lain dibangun ulang setiap sesi berganti.
+    return ChangeNotifierProvider<ThemeViewModel>(
+      create: (_) => ThemeViewModel(),
+      child: ValueListenableBuilder<int>(
+        valueListenable: AppSession.generation,
+        builder: (context, generation, _) => KeyedSubtree(
+          key: ValueKey<int>(generation),
+          child: MultiProvider(
       providers: [
-        // Modul komunitas (FR-01, FR-09 s.d. FR-11)
+        // Modul komunitas.
         Provider<CommunityRepository>(
-          create: (_) => InMemoryCommunityRepository(),
+          create: (_) => HttpCommunityRepository(),
         ),
-        // Status gabung/keluar komunitas pengguna
+
+        // Status keanggotaan komunitas.
         ChangeNotifierProvider<CommunityMembershipViewModel>(
           create: (_) => CommunityMembershipViewModel(),
         ),
-        // Modul laporan konten (FR-04) dan "Laporan Saya"
+
+        // Modul laporan konten dan Laporan Saya.
         Provider<ReportRepository>(
-          create: (_) => reportRepository ?? InMemoryReportRepository(),
+          create: (_) =>
+              reportRepository ?? HttpReportRepository(),
         ),
+
         ChangeNotifierProvider<MyReportsViewModel>(
           create: (context) =>
               MyReportsViewModel(context.read<ReportRepository>()),
         ),
-        // Notifikasi dan profil
+
+        // Notifikasi dan profil.
         ChangeNotifierProvider<NotificationViewModel>(
+          // Polling berkala (NFR-09): notifikasi baru dimunculkan sebagai
+          // notifikasi sistem di atas layar HP.
           create: (context) =>
-              NotificationViewModel(context.read<ReportRepository>()),
+              NotificationViewModel()..startPolling(),
         ),
+
         ChangeNotifierProvider<ProfileViewModel>(
           create: (_) => ProfileViewModel(),
         ),
-        // Utas dan komentar yang disembunyikan pengguna
+
+        // Utas dan komentar yang disembunyikan pengguna.
         ChangeNotifierProvider<HiddenContentViewModel>(
           create: (_) => HiddenContentViewModel(),
         ),
       ],
-      child: MaterialApp(
-        title: 'UnandSpace',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        initialRoute: AppRoutes.home,
-        onGenerateRoute: AppRoutes.onGenerateRoute,
-        onUnknownRoute: AppRoutes.onUnknownRoute,
-        builder: _responsiveShell,
+      child: Consumer<ThemeViewModel>(
+        builder: (context, themeVM, _) {
+          return MaterialApp(
+            title: 'UnandSpace',
+            debugShowCheckedModeBanner: false,
+            navigatorKey: appNavigatorKey,
+
+            // Tema global aplikasi.
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            themeMode: themeVM.themeMode,
+
+            initialRoute: AppRoutes.login,
+            onGenerateRoute: AppRoutes.onGenerateRoute,
+            onUnknownRoute: AppRoutes.onUnknownRoute,
+
+            // Layout responsif sekaligus mengikuti warna tema aktif.
+            builder: _responsiveShell,
+          );
+        },
+      ),
+          ),
+        ),
       ),
     );
   }

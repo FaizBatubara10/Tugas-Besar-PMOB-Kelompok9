@@ -3,28 +3,31 @@ import 'package:flutter/material.dart';
 import 'package:unand_space/models/report.dart';
 import 'package:unand_space/models/report_reason.dart';
 import 'package:unand_space/models/report_target.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 
-Color _reasonFg(ReportReason r) => switch (r) {
-  ReportReason.spam => const Color(0xFFD6336C),
-  ReportReason.hoaks => const Color(0xFFB45F06),
-  ReportReason.sara => const Color(0xFF9A3412),
-  ReportReason.pelecehan => const Color(0xFF7E3FBF),
-  ReportReason.kodeEtik => AppColors.error,
-  ReportReason.hakCipta => const Color(0xFF0B4A99),
-  ReportReason.lainnya => AppColors.textSecondary,
-};
-
-Color _reasonBg(ReportReason r) => switch (r) {
-  ReportReason.spam => const Color(0xFFFFE9F0),
-  ReportReason.hoaks => const Color(0xFFFFF4E0),
-  ReportReason.sara => const Color(0xFFFFEDD5),
-  ReportReason.pelecehan => const Color(0xFFF3E8FF),
-  ReportReason.kodeEtik => AppColors.errorSurface,
-  ReportReason.hakCipta => const Color(0xFFDCEBFF),
-  ReportReason.lainnya => const Color(0xFFEEF1F6),
-};
+/// Pasangan warna (teks, latar) untuk tiap alasan laporan.
+/// Di mode gelap, warna terang dipakai sebagai teks dan latarnya dibuat
+/// transparan agar tetap nyaman dibaca di atas permukaan gelap.
+(Color, Color) _reasonColors(BuildContext context, ReportReason r) {
+  final (Color fg, Color bg) = switch (r) {
+    ReportReason.spam => (const Color(0xFFD6336C), const Color(0xFFFFE9F0)),
+    ReportReason.hoaks => (const Color(0xFFB45F06), const Color(0xFFFFF4E0)),
+    ReportReason.sara => (const Color(0xFF9A3412), const Color(0xFFFFEDD5)),
+    ReportReason.pelecehan => (
+      const Color(0xFF7E3FBF),
+      const Color(0xFFF3E8FF),
+    ),
+    ReportReason.kodeEtik => (AppColors.error, AppColors.dangerBg),
+    ReportReason.hakCipta => (const Color(0xFF0B4A99), const Color(0xFFDCEBFF)),
+    ReportReason.lainnya => (
+      AppColors.textSecondary,
+      const Color(0xFFEEF1F6),
+    ),
+  };
+  if (!context.isDarkMode) return (fg, bg);
+  return (Color.lerp(fg, Colors.white, 0.5)!, fg.withValues(alpha: 0.22));
+}
 
 class _Pill extends StatelessWidget {
   const _Pill({
@@ -88,12 +91,8 @@ class ReasonChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Pill(
-      label: reason.shortLabel,
-      fg: _reasonFg(reason),
-      bg: _reasonBg(reason),
-      dot: true,
-    );
+    final (Color fg, Color bg) = _reasonColors(context, reason);
+    return _Pill(label: reason.shortLabel, fg: fg, bg: bg, dot: true);
   }
 }
 
@@ -105,12 +104,18 @@ class ReportStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (fg, bg) = switch (status) {
-      ReportStatus.menunggu => (AppColors.primary, const Color(0xFFE6F7EC)),
-      ReportStatus.ditolak => (
-        AppColors.textSecondary,
-        const Color(0xFFEEF1F6),
+      ReportStatus.menunggu => (
+        context.adaptivePrimary,
+        context.adaptivePrimaryContainer,
       ),
-      ReportStatus.diproses => (AppColors.error, AppColors.errorSurface),
+      ReportStatus.ditolak => (
+        context.adaptiveTextSecondary,
+        context.adaptiveSurfaceAlt,
+      ),
+      ReportStatus.diproses => (
+        context.adaptiveError,
+        context.adaptiveDangerBg,
+      ),
     };
     return _Pill(label: status.moderatorLabel, fg: fg, bg: bg, dot: true);
   }
@@ -125,8 +130,8 @@ class ContentTypeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return _Pill(
       label: type.label,
-      fg: AppColors.textPrimary,
-      bg: const Color(0xFFEEF1F6),
+      fg: context.adaptiveTextPrimary,
+      bg: context.adaptiveSurfaceAlt,
       icon: type == ReportTargetType.thread
           ? Icons.article_outlined
           : Icons.chat_bubble_outline,

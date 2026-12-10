@@ -1,35 +1,47 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 import '../data/thread_repository.dart';
+import '../models/account_profile.dart';
 import '../models/thread_post.dart';
 import '../models/user_profile.dart';
 import '../routes/app_routes.dart';
+import '../theme/app_theme.dart';
+import '../utils/image_source.dart';
+import '../utils/photo_compressor.dart';
+import '../utils/share_link.dart';
 import '../viewmodels/notification_view_model.dart';
 import '../viewmodels/profile_view_model.dart';
-import '../models/account_profile.dart';
+import '../widgets/app_bottom_nav.dart';
 import 'edit_profile_screen.dart';
 import 'my_reports_screen.dart';
-import 'package:provider/provider.dart';
-import '../theme/app_theme.dart';
-import '../widgets/app_bottom_nav.dart';
+import 'settings_screen.dart';
+import 'thread_detail_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final UserProfile currentUser;
+  final bool showBottomNav;
 
-  const ProfileScreen({super.key, required this.currentUser});
+  const ProfileScreen({
+    super.key,
+    required this.currentUser,
+    this.showBottomNav = true,
+  });
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  static const _profileGreen = Color(0xFF007A33);
-  static const _profileText = Color(0xFF0B1C30);
-  static const _profileMuted = Color(0xFF3F4A3E);
-  static const _profileDivider = Color(0xFFE5EEFF);
-  final _repository = ThreadRepository.instance;
+  ThreadRepository get _repository => ThreadRepository.instance;
 
-  int _selectedTab = 0;
+  int? _tab;
+  int get _selectedTab => _tab ?? 0;
+  set _selectedTab(int v) => _tab = v;
 
   @override
   void initState() {
@@ -68,6 +80,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Navigator.pushNamed(context, AppRoutes.notification);
   }
 
+  void _openSettings() {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    );
+  }
+
   Future<void> _openEditProfile() async {
     final vm = context.read<ProfileViewModel>();
     final updated = await Navigator.push<AccountProfile>(
@@ -76,9 +95,116 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (_) => EditProfileScreen(initial: vm.profile),
       ),
     );
-    if (updated == null || !mounted) return;
+    if (!mounted || updated == null) return;
     vm.saveProfile(updated);
     _showMessage('Profil berhasil diperbarui.');
+  }
+
+  Future<void> _pickAvatarFrom(ImageSource source) async {
+    try {
+      final picker = ImagePicker();
+      final file = await picker.pickImage(
+        source: source,
+        maxWidth: kIsWeb ? null : 1600,
+        maxHeight: kIsWeb ? null : 1600,
+        imageQuality: kIsWeb ? null : 90,
+      );
+      if (file == null || !mounted) return;
+      final rawBytes = await file.readAsBytes();
+      if (rawBytes.length > 5 * 1024 * 1024) {
+        if (!mounted) return;
+        _showMessage('Ukuran foto maksimal 5 MB.');
+        return;
+      }
+      final processedBytes = await compressAvatarPhoto(rawBytes);
+      if (!mounted) return;
+      final dataUri = 'data:image/jpeg;base64,${base64Encode(processedBytes)}';
+      await context.read<ProfileViewModel>().updateAvatar(dataUri);
+      if (!mounted) return;
+      _showMessage('Foto profil berhasil diperbarui.');
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('Tidak dapat mengakses kamera/galeri.');
+    }
+  }
+
+  Future<void> _removeAvatar() async {
+    await context.read<ProfileViewModel>().updateAvatar(null);
+    if (!mounted) return;
+    _showMessage('Foto profil dihapus.');
+  }
+
+  void _showAvatarOptionsSheet(AccountProfile account) {
+    final hasPhoto =
+        account.avatarAsset != null && account.avatarAsset!.trim().isNotEmpty;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Foto Profil',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.photo_library_outlined,
+                color: context.adaptivePrimary,
+              ),
+              title: const Text(
+                'Pilih dari Galeri',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _pickAvatarFrom(ImageSource.gallery);
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.photo_camera_outlined,
+                color: context.adaptivePrimary,
+              ),
+              title: const Text(
+                'Ambil Foto Kamera',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              onTap: () {
+                Navigator.pop(sheetCtx);
+                _pickAvatarFrom(ImageSource.camera);
+              },
+            ),
+            if (hasPhoto)
+              ListTile(
+                leading: Icon(
+                  Icons.delete_outline_rounded,
+                  color: context.adaptiveError,
+                ),
+                title: Text(
+                  'Hapus Foto Profil',
+                  style: TextStyle(
+                    color: context.adaptiveError,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  _removeAvatar();
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _openCreateForm() async {
@@ -92,34 +218,63 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _showMessage('Postingan berhasil dibuat!');
   }
 
+  Future<void> _openThreadDetail(ThreadPost thread) async {
+    _repository.upsertThread(thread);
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ThreadDetailScreen(
+          thread: thread,
+          currentUser: widget.currentUser,
+          isOwnPost: thread.authorName == widget.currentUser.name,
+          isFollowed: false,
+          onToggleFollow: () {},
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
-    // watch: layar digambar ulang setiap kali ProfileViewModel berubah.
     final account = context.watch<ProfileViewModel>().profile;
     final myThreads = _myThreads;
-    final displayedThreads = _selectedTab == 0 ? myThreads : _likedThreads;
+    final likedThreads = _likedThreads;
+    final displayedThreads = _selectedTab == 0 ? myThreads : likedThreads;
+
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 56,
-        leadingWidth: 44,
-        leading: IconButton(
-          tooltip: 'Kembali',
-          onPressed: () => Navigator.maybePop(context),
-          icon: const Icon(Icons.arrow_back, size: 22),
+        automaticallyImplyLeading: false,
+        leadingWidth: widget.showBottomNav ? 44 : 16,
+        leading: widget.showBottomNav
+            ? IconButton(
+                tooltip: 'Kembali',
+                onPressed: () => Navigator.maybePop(context),
+                icon: const Icon(Icons.arrow_back, size: 22),
+              )
+            : null,
+        title: Padding(
+          padding: EdgeInsets.only(left: widget.showBottomNav ? 0 : 16),
+          child: const Text('Profil Saya'),
         ),
-        title: const Text('Profil Saya'),
         titleSpacing: 0,
         actions: [
           IconButton(
             tooltip: 'Bagikan profil',
-            onPressed: () => _showMessage('Tautan profil berhasil disalin.'),
+            onPressed: () => ShareLink.share(
+              context,
+              text:
+                  'Lihat profilku di UnandSpace:\n${ShareLink.profile(account.username)}',
+            ),
             icon: const Icon(Icons.ios_share_outlined, size: 20),
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 32, height: 40),
+            constraints: const BoxConstraints.tightFor(width: 34, height: 40),
           ),
           IconButton(
-            tooltip: 'Laporan Saya',
+            tooltip: 'Laporan saya',
             onPressed: () => Navigator.push<void>(
               context,
               MaterialPageRoute<void>(builder: (_) => const MyReportsScreen()),
@@ -127,143 +282,305 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: const Icon(Icons.flag_outlined, size: 20),
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 32, height: 40),
+            constraints: const BoxConstraints.tightFor(width: 34, height: 40),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           IconButton(
-            tooltip: 'Pengaturan profil',
-            onPressed: () => _showMessage('Pengaturan profil belum tersedia.'),
+            tooltip: 'Pengaturan',
+            onPressed: _openSettings,
             icon: const Icon(Icons.settings_outlined, size: 20),
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 32, height: 40),
+            constraints: const BoxConstraints.tightFor(width: 34, height: 40),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
         ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, color: _profileDivider),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, color: context.adaptiveBorder),
         ),
       ),
       body: SafeArea(
         top: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+          padding: const EdgeInsets.only(bottom: 24),
           children: [
-            _buildIdentity(account),
-            _buildBioAndLink(account),
-            const SizedBox(height: 8),
-            _buildStats(myThreads),
-            const SizedBox(height: 12),
-            _buildEditButton(),
-            const SizedBox(height: 16),
-            _buildTabs(myThreads.length, _likedThreads.length),
-            const SizedBox(height: 16),
-            if (displayedThreads.isEmpty)
-              _buildEmptyState()
-            else
-              ...displayedThreads.map(_buildThread),
+            _buildHeaderBannerAndAvatar(account),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildIdentityDetails(account),
+                  _buildBioAndLink(account),
+                  const SizedBox(height: 16),
+                  _buildStats(myThreads),
+                  const SizedBox(height: 18),
+                  _buildTabs(myThreads.length, likedThreads.length),
+                  const SizedBox(height: 14),
+                  if (displayedThreads.isEmpty)
+                    _buildEmptyState()
+                  else
+                    ...displayedThreads.map(_buildThread),
+                ],
+              ),
+            ),
           ],
         ),
       ),
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: 3,
-        unreadCount: context.watch<NotificationViewModel>().unreadCount,
-        onTap: _onNavTap,
-        onCreate: _openCreateForm,
-      ),
+      bottomNavigationBar: widget.showBottomNav
+          ? AppBottomNav(
+              currentIndex: 3,
+              unreadCount: context.watch<NotificationViewModel>().unreadCount,
+              onTap: _onNavTap,
+              onCreate: _openCreateForm,
+            )
+          : null,
     );
   }
 
-  Widget _buildIdentity(AccountProfile account) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 80),
-      child: Row(
-        children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: _profileGreen.withValues(alpha: 0.2),
-                  blurRadius: 2,
-                  spreadRadius: 2,
-                ),
-              ],
+  Widget _buildHeaderBannerAndAvatar(AccountProfile account) {
+    final dark = context.isDarkMode;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        // Cover banner hijau Unand dengan aksen dekoratif
+        Container(
+          height: 108,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: dark
+                  ? const [Color(0xFF0A3D21), Color(0xFF145A32)]
+                  : const [Color(0xFF0D6B38), Color(0xFF1E874B)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
             ),
-            child: ClipOval(
-              child: ColoredBox(
-                color: AppColors.avatarBg,
-                child: Center(
-                  child: Text(
-                    UserProfile.initialsOf(account.fullName),
-                    style: const TextStyle(
-                      color: _profileGreen,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                    ),
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                right: -24,
+                top: -28,
+                child: Container(
+                  width: 120,
+                  height: 120,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.08),
                   ),
                 ),
               ),
-            ),
+              Positioned(
+                right: 48,
+                bottom: -36,
+                child: Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.06),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+        ),
+        // Baris Avatar (menumpuk banner) + tombol Edit Profil
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 62, 16, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              GestureDetector(
+                onTap: () => _showAvatarOptionsSheet(account),
+                child: Stack(
                   children: [
-                    Flexible(
-                      child: Text(
-                        account.fullName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _profileText,
-                          fontSize: 20,
+                    Container(
+                      width: 86,
+                      height: 86,
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: context.adaptiveSurface,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.12),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Builder(
+                        builder: (context) {
+                          final avatarProvider = imageProviderFor(
+                            account.avatarAsset,
+                          );
+                          if (avatarProvider != null) {
+                            return CircleAvatar(
+                              radius: 39,
+                              backgroundColor: context.adaptivePrimaryContainer,
+                              backgroundImage: avatarProvider,
+                            );
+                          }
+                          return Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: [
+                                  context.adaptivePrimary,
+                                  context.adaptivePrimary.withValues(
+                                    alpha: 0.78,
+                                  ),
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              _initials(account.fullName),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    Positioned(
+                      right: 2,
+                      bottom: 2,
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: context.adaptivePrimary,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: context.adaptiveSurface,
+                            width: 2.5,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.camera_alt_rounded,
+                          size: 13,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: _openEditProfile,
+                icon: Icon(
+                  Icons.edit_outlined,
+                  size: 15,
+                  color: context.adaptivePrimary,
+                ),
+                label: Text(
+                  'Edit Profil',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: context.adaptivePrimary,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  side: BorderSide(
+                    color: context.adaptivePrimary.withValues(alpha: 0.45),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIdentityDetails(AccountProfile account) {
+    final badge = (!account.hideYearFromPublic && account.yearLabel.isNotEmpty)
+        ? account.yearLabel
+        : widget.currentUser.badge;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  account.fullName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: context.adaptiveTextPrimary,
+                    fontSize: 21,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ),
+              if (badge.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.adaptivePrimaryContainer,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.school_outlined,
+                        size: 12,
+                        color: context.adaptivePrimary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        badge,
+                        style: TextStyle(
+                          color: context.adaptivePrimary,
+                          fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                if (account.username.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    '@${account.username}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _profileMuted, fontSize: 12),
+                    ],
                   ),
-                ],
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.school_outlined,
-                      size: 14,
-                      color: _profileMuted,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        widget.currentUser.badge,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _profileMuted,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ],
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            '@${account.username}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: context.adaptiveTextSecondary,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],
@@ -277,166 +594,255 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!hasBio && !hasLink) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.only(top: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (hasBio)
             Text(
-              account.bio,
-              style: const TextStyle(
-                color: _profileMuted,
-                fontSize: 13,
-                height: 1.5,
+              account.bio.trim(),
+              style: TextStyle(
+                color: context.adaptiveTextPrimary,
+                fontSize: 13.5,
+                height: 1.48,
               ),
             ),
           if (hasBio && hasLink) const SizedBox(height: 8),
           if (hasLink)
-            Row(
-              children: [
-                const Icon(Icons.link, size: 14, color: _profileGreen),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    account.linkedinUrl,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _profileGreen,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => _showMessage(account.linkedinUrl.trim()),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: context.adaptiveSurfaceVariant,
+                  borderRadius: BorderRadius.circular(8),
                 ),
-              ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.link_rounded,
+                      size: 15,
+                      color: context.adaptivePrimary,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        _shortUrl(account.linkedinUrl.trim()),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: context.adaptivePrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),
     );
+  }
+
+  String _shortUrl(String raw) {
+    return raw
+        .replaceFirst(RegExp(r'^https?://'), '')
+        .replaceFirst(RegExp(r'^www\.'), '');
+  }
+
+  String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'U';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
   }
 
   Widget _buildStats(List<ThreadPost> myThreads) {
-    final replies = myThreads.fold<int>(
-      0,
-      (total, thread) => total + thread.comments,
-    );
-    return SizedBox(
-      height: 69,
-      child: Row(
-        children: [
-          _statItem('${myThreads.length}', 'UTAS'),
-          Container(width: 1, height: 28, color: _profileDivider),
-          _statItem('$replies', 'TANGGAPAN'),
-        ],
-      ),
-    );
-  }
+    final totalLikes = myThreads.fold<int>(0, (sum, t) => sum + t.upvotes);
+    final totalReplies = myThreads.fold<int>(0, (sum, t) => sum + t.comments);
 
-  Widget _statItem(String value, String label) {
-    return Expanded(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            value,
-            style: const TextStyle(
-              color: _profileText,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              height: 1.3,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: const TextStyle(
-              color: _profileMuted,
-              fontSize: 10,
-              height: 1.4,
-            ),
-          ),
-        ],
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: BoxDecoration(
+        color: context.adaptiveSurface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.adaptiveBorder),
+        boxShadow: context.isDarkMode
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
       ),
-    );
-  }
-
-  Widget _buildEditButton() {
-    return SizedBox(
-      height: 40,
-      child: OutlinedButton.icon(
-        onPressed: _openEditProfile,
-        icon: const Icon(Icons.edit_outlined, size: 14),
-        label: const Text(
-          'Edit Profil',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: _profileGreen,
-          side: const BorderSide(color: _profileGreen),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          padding: EdgeInsets.zero,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTabs(int threadCount, int likedCount) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: SizedBox(
-        height: 42,
+      child: IntrinsicHeight(
         child: Row(
           children: [
-            _tab('Utas Saya', '$threadCount', 0),
-            _tab('Disukai', '$likedCount', 1),
+            _buildStatCell(
+              Icons.forum_outlined,
+              '${myThreads.length}',
+              'Utas',
+            ),
+            VerticalDivider(
+              width: 1,
+              thickness: 1,
+              indent: 4,
+              endIndent: 4,
+              color: context.adaptiveBorder,
+            ),
+            _buildStatCell(
+              Icons.chat_bubble_outline_rounded,
+              '$totalReplies',
+              'Tanggapan',
+            ),
+            VerticalDivider(
+              width: 1,
+              thickness: 1,
+              indent: 4,
+              endIndent: 4,
+              color: context.adaptiveBorder,
+            ),
+            _buildStatCell(
+              Icons.thumb_up_outlined,
+              '$totalLikes',
+              'Suka',
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _tab(String label, String count, int index) {
-    final selected = _selectedTab == index;
+  Widget _buildStatCell(IconData icon, String value, String label) {
     return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _selectedTab = index),
-        child: Container(
-          height: 42,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: selected ? _profileGreen : Colors.transparent,
-                width: 2,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15, color: context.adaptivePrimary),
+              const SizedBox(width: 5),
+              Text(
+                value,
+                style: TextStyle(
+                  color: context.adaptiveTextPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(
+              color: context.adaptiveTextSecondary,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTabs(int myThreadsCount, int likedThreadsCount) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: context.adaptiveSurfaceVariant,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          _buildTabItem(
+            0,
+            Icons.article_outlined,
+            'Utas Saya',
+            '$myThreadsCount',
+          ),
+          _buildTabItem(
+            1,
+            Icons.bookmark_border_rounded,
+            'Favorit',
+            '$likedThreadsCount',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTabItem(int index, IconData icon, String label, String count) {
+    final selected = _selectedTab == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _selectedTab = index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? context.adaptiveSurface : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: selected && !context.isDarkMode
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected
+                    ? context.adaptivePrimary
+                    : context.adaptiveTextSecondary,
+              ),
+              const SizedBox(width: 6),
               Text(
                 label,
                 style: TextStyle(
-                  color: selected ? _profileText : _profileMuted,
+                  color: selected
+                      ? context.adaptiveTextPrimary
+                      : context.adaptiveTextSecondary,
                   fontSize: 13,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),
               const SizedBox(width: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 decoration: BoxDecoration(
                   color: selected
-                      ? const Color(0xFFE5EEFF)
-                      : const Color(0xFFF2F4F7),
+                      ? context.adaptivePrimaryContainer
+                      : context.adaptiveSurface,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   count,
                   style: TextStyle(
-                    color: selected ? _profileText : _profileMuted,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
+                    color: selected
+                        ? context.adaptivePrimary
+                        : context.adaptiveTextSecondary,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -448,141 +854,214 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildEmptyState() {
+    final isThreads = _selectedTab == 0;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40),
-      child: Center(
-        child: Text(
-          _selectedTab == 0
-              ? 'Belum ada utas dari ${widget.currentUser.name}.'
-              : 'Belum ada utas yang disukai.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: _profileMuted, fontSize: 14),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildThread(ThreadPost thread) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.fromLTRB(4, 10, 4, 10),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _profileDivider, width: 0.5)),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              if (!thread.isAnonymous && thread.authorBadge.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.chipBg,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    thread.authorBadge,
-                    style: const TextStyle(
-                      color: _profileMuted,
-                      fontSize: 10,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-              if (!thread.isAnonymous && thread.authorBadge.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                const Text('•', style: TextStyle(color: _profileMuted)),
-                const SizedBox(width: 8),
-              ],
-              Text(
-                thread.timeLabel,
-                style: const TextStyle(color: _profileMuted, fontSize: 12),
-              ),
-              const Spacer(),
-              IconButton(
-                tooltip: 'Opsi utas',
-                onPressed: () => _showMessage('Tidak ada opsi tambahan.'),
-                icon: const Icon(Icons.more_horiz, size: 20),
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 24,
-                  height: 24,
-                ),
-              ),
-            ],
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              color: context.adaptivePrimaryContainer,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              isThreads
+                  ? Icons.add_comment_outlined
+                  : Icons.bookmark_border_rounded,
+              size: 28,
+              color: context.adaptivePrimary,
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           Text(
-            thread.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: _profileText,
+            isThreads ? 'Belum ada utas' : 'Belum ada utas favorit',
+            style: TextStyle(
+              color: context.adaptiveTextPrimary,
               fontSize: 16,
-              height: 1.22,
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
-            thread.content,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: _profileMuted,
+            isThreads
+                ? 'Mulai diskusi pertama Anda dan temui teman satu kampus.'
+                : 'Utas yang Anda sukai akan tersimpan di daftar Favorit ini.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: context.adaptiveTextSecondary,
               fontSize: 13,
-              height: 1.5,
             ),
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              _threadAction(Icons.arrow_upward, '${thread.upvotes}'),
-              const SizedBox(width: 12),
-              _threadAction(Icons.chat_bubble_outline, '${thread.comments}'),
-              const Spacer(),
-              IconButton(
-                tooltip: 'Bagikan utas',
-                onPressed: () => _showMessage('Tautan utas berhasil disalin.'),
-                icon: const Icon(Icons.ios_share_outlined, size: 18),
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 24,
-                  height: 24,
-                ),
-              ),
-            ],
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: isThreads
+                ? _openCreateForm
+                : () => Navigator.of(context).pushNamedAndRemoveUntil<void>(
+                      AppRoutes.home,
+                      (_) => false,
+                    ),
+            icon: Icon(
+              isThreads ? Icons.edit_outlined : Icons.explore_outlined,
+              size: 18,
+            ),
+            label: Text(isThreads ? 'Buat utas pertama' : 'Jelajahi beranda'),
           ),
         ],
       ),
     );
   }
 
+  Widget _buildThread(ThreadPost thread) {
+    final dark = context.isDarkMode;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: context.adaptiveSurface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: dark
+                ? context.adaptiveBorder
+                : context.adaptiveBorder.withValues(alpha: 0.7),
+          ),
+        ),
+        child: InkWell(
+          onTap: () => _openThreadDetail(thread),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.adaptivePrimaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            thread.community.toLowerCase() == 'umum'
+                                ? Icons.public_rounded
+                                : Icons.groups_rounded,
+                            size: 11,
+                            color: context.adaptivePrimary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            thread.community,
+                            style: TextStyle(
+                              color: context.adaptivePrimary,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      thread.timeLabel,
+                      style: TextStyle(
+                        color: context.adaptiveTextSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'Bagikan utas',
+                      onPressed: () => ShareLink.share(
+                        context,
+                        title: thread.title,
+                        text:
+                            'Lihat utas "${thread.title}" di UnandSpace:\n${ShareLink.thread(thread.id)}',
+                      ),
+                      icon: Icon(
+                        Icons.share_outlined,
+                        size: 17,
+                        color: context.adaptiveTextSecondary,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 28,
+                        height: 28,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  thread.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: context.adaptiveTextPrimary,
+                    fontSize: 15.5,
+                    height: 1.28,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (thread.content.trim().isNotEmpty &&
+                    thread.content.trim() != thread.title.trim()) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    thread.content,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: context.adaptiveTextSecondary,
+                      fontSize: 13,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    _threadAction(Icons.arrow_upward_rounded, '${thread.upvotes}'),
+                    const SizedBox(width: 8),
+                    _threadAction(
+                      Icons.chat_bubble_outline_rounded,
+                      '${thread.comments}',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _threadAction(IconData icon, String value) {
     return Container(
-      height: 24,
-      padding: const EdgeInsets.symmetric(horizontal: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        border: Border.all(color: _profileDivider),
-        borderRadius: BorderRadius.circular(12),
+        color: context.adaptiveSurfaceAlt,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: _profileGreen),
-          const SizedBox(width: 6),
+          Icon(icon, size: 13.5, color: context.adaptivePrimary),
+          const SizedBox(width: 5),
           Text(
             value,
-            style: const TextStyle(
-              color: _profileMuted,
+            style: TextStyle(
+              color: context.adaptiveTextSecondary,
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],

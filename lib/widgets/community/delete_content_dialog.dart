@@ -1,6 +1,6 @@
 // lib/widgets/community/delete_content_dialog.dart
 import 'package:flutter/material.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 import 'package:unand_space/theme/app_text_styles.dart';
 
@@ -25,7 +25,7 @@ class DeleteContentDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.adaptiveSurface,
       insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg + 8),
@@ -35,12 +35,12 @@ class DeleteContentDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 32,
-              backgroundColor: AppColors.dangerSurface,
+              backgroundColor: context.adaptiveDangerBg,
               child: Icon(
                 Icons.delete_outline,
-                color: AppColors.error,
+                color: context.adaptiveError,
                 size: 32,
               ),
             ),
@@ -54,7 +54,7 @@ class DeleteContentDialog extends StatelessWidget {
             Text(
               '$contentLabel yang dilaporkan akan dihapus dan tidak dapat dikembalikan. '
               'Status laporan akan berubah menjadi Dihapus.',
-              style: AppTextStyles.body,
+              style: AppTextStyles.body(context),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: AppSpacing.xl),
@@ -64,8 +64,8 @@ class DeleteContentDialog extends StatelessWidget {
                   child: TextButton(
                     onPressed: () => Navigator.of(context).pop(false),
                     style: TextButton.styleFrom(
-                      backgroundColor: AppColors.chip,
-                      foregroundColor: AppColors.textPrimary,
+                      backgroundColor: context.adaptiveSurfaceAlt,
+                      foregroundColor: context.adaptiveTextPrimary,
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.lg,
                       ),
@@ -85,7 +85,7 @@ class DeleteContentDialog extends StatelessWidget {
                     icon: const Icon(Icons.delete_outline, size: 18),
                     label: const Text('Hapus', style: AppTextStyles.button),
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.error,
+                      backgroundColor: context.adaptiveError,
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.lg,
                       ),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 import 'package:unand_space/theme/app_text_styles.dart';
 
@@ -11,14 +11,14 @@ class GuidelineCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.surfaceTint,
+        color: context.adaptiveSurfaceAlt,
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        border: Border.all(color: AppColors.outline),
+        border: Border.all(color: context.adaptiveBorder),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.verified_user_outlined, color: AppColors.primary),
+          Icon(Icons.verified_user_outlined, color: context.adaptivePrimary),
           SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
@@ -32,7 +32,7 @@ class GuidelineCard extends StatelessWidget {
                 Text(
                   'Seluruh komunitas yang dibentuk harus mematuhi Kode Etik Sivitas Akademika Universitas Andalas. '
                   'Komunitas terverifikasi BEM/UKM dapat mengajukan lencana resmi melalui admin kemahasiswaan.',
-                  style: AppTextStyles.helper,
+                  style: AppTextStyles.helper(context),
                 ),
               ],
             ),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:unand_space/theme/app_colors.dart';
+import 'package:unand_space/theme/app_theme.dart';
 import 'package:unand_space/theme/app_spacing.dart';
 import 'package:unand_space/theme/app_text_styles.dart';
 
@@ -22,7 +22,7 @@ class DeleteCommunityDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: context.adaptiveSurface,
       insetPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg + 8),
@@ -32,10 +32,10 @@ class DeleteCommunityDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 32,
-              backgroundColor: AppColors.dangerSurface,
-              child: Icon(Icons.delete_sweep, color: AppColors.error, size: 32),
+              backgroundColor: context.adaptiveDangerBg,
+              child: Icon(Icons.delete_sweep, color: context.adaptiveError, size: 32),
             ),
             const SizedBox(height: AppSpacing.lg),
             const Text(
@@ -46,14 +46,14 @@ class DeleteCommunityDialog extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             Text.rich(
               TextSpan(
-                style: AppTextStyles.body,
+                style: AppTextStyles.body(context),
                 children: [
                   const TextSpan(text: 'Komunitas '),
                   TextSpan(
                     text: communityName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                      color: context.adaptiveTextPrimary,
                     ),
                   ),
                   const TextSpan(
@@ -70,8 +70,8 @@ class DeleteCommunityDialog extends StatelessWidget {
                   child: TextButton(
                     onPressed: () => Navigator.of(context).pop(false),
                     style: TextButton.styleFrom(
-                      backgroundColor: AppColors.chip,
-                      foregroundColor: AppColors.textPrimary,
+                      backgroundColor: context.adaptiveSurfaceAlt,
+                      foregroundColor: context.adaptiveTextPrimary,
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.lg,
                       ),
@@ -91,7 +91,7 @@ class DeleteCommunityDialog extends StatelessWidget {
                     icon: const Icon(Icons.delete_outline, size: 18),
                     label: const Text('Hapus', style: AppTextStyles.button),
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.error,
+                      backgroundColor: context.adaptiveError,
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.lg,
                       ),

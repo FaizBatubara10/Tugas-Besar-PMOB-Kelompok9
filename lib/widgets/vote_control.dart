@@ -29,7 +29,7 @@ class VoteControl extends StatelessWidget {
       required String tooltip,
     }) {
       final selected = myVote == value;
-      final color = value == 1 ? AppColors.primary : AppColors.error;
+      final color = value == 1 ? context.adaptivePrimary : context.adaptiveError;
       return Tooltip(
         message: tooltip,
         child: Material(
@@ -51,13 +51,13 @@ class VoteControl extends StatelessWidget {
                   Icon(
                     icon,
                     size: iconSize,
-                    color: selected ? color : AppColors.textMuted,
+                    color: selected ? color : context.adaptiveTextSecondary,
                   ),
                   const SizedBox(width: 5),
                   Text(
                     '$count',
                     style: TextStyle(
-                      color: selected ? color : AppColors.textMuted,
+                      color: selected ? color : context.adaptiveTextSecondary,
                       fontSize: AppTypography.label,
                       fontWeight: FontWeight.w800,
                     ),

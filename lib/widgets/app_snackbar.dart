@@ -11,7 +11,7 @@ class AppSnackbar {
       SnackBar(
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        backgroundColor: AppColors.success,
+        backgroundColor: context.adaptiveSuccess,
         duration: const Duration(seconds: 2),
         content: Row(
           children: [
@@ -38,7 +38,7 @@ class AppSnackbar {
       SnackBar(
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        backgroundColor: AppColors.error,
+        backgroundColor: context.adaptiveError,
         duration: const Duration(seconds: 3),
         content: Text(
           message,

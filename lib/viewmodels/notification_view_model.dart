@@ -1,64 +1,23 @@
-import 'package:characters/characters.dart';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
-import '../data/thread_repository.dart';
 import '../models/notification_item.dart';
-import '../models/report.dart';
-import '../models/thread_comment.dart';
-import '../models/thread_post.dart';
-import '../models/user_profile.dart';
-import '../repositories/report_repository.dart';
-
-/// Notifikasi mentah sebelum diubah menjadi [NotificationItem].
-class _Draft {
-  const _Draft({
-    required this.id,
-    required this.time,
-    required this.type,
-    required this.actorName,
-    required this.message,
-    required this.preview,
-    required this.destination,
-    this.destinationId,
-  });
-
-  final String id;
-  final DateTime time;
-  final NotifType type;
-  final String actorName;
-  final String message;
-  final String preview;
-  final NotifDestination destination;
-  final String? destinationId;
-}
+import '../notification_service.dart';
+import '../services/api_service.dart';
 
 /// ViewModel untuk halaman Notifikasi.
 ///
-/// Notifikasi tidak lagi berupa data dummy. Daftarnya dibentuk dari data asli:
-/// - komentar & balasan pada utas / komentar milik pengguna,
-/// - penyebutan (@nama) di komentar,
-/// - suara (upvote) pada utas dan komentar milik pengguna,
-/// - jawaban terbaik yang dipilih pada komentar pengguna,
-/// - status laporan yang dibuat pengguna (Menunggu / Dihapus / Ditolak).
-///
-/// Data utas dan komentar tidak bisa diamati, jadi daftar dibentuk ulang lewat
-/// [refresh] (dipanggil saat aplikasi mulai, saat halaman dibuka, dan saat
-/// tarik-untuk-memuat-ulang). Status "sudah dibaca" disimpan terpisah di
-/// [_readIds] supaya tidak hilang ketika daftar dibentuk ulang. Daftar yang
+/// Daftar notifikasi diambil dari backend (tabel `notifications` di MySQL)
+/// lewat `GET /notifications`. Status "sudah dibaca" disimpan di server
+/// (`PUT /notifications/:id/read` dan `PUT /notifications/read-all`).
+/// Daftar dimuat ulang lewat [refresh] (saat aplikasi mulai, saat halaman
+/// dibuka, tarik-untuk-memuat-ulang, dan polling berkala). Daftar yang
 /// ditampilkan dibatasi [pageSize] item per halaman (NFR-03).
 class NotificationViewModel extends ChangeNotifier {
-  NotificationViewModel(
-    this._reportRepository, {
-    String? currentUserName,
-  }) : _currentUserName = currentUserName ?? UserProfile.demo.name {
+  NotificationViewModel() {
     refresh();
   }
-
-  final ReportRepository _reportRepository;
-  final String _currentUserName;
-
-  /// Id notifikasi yang sudah dibaca (hanya di memori).
-  final Set<String> _readIds = <String>{};
 
   /// Maksimal item per halaman (NFR-03).
   static const int pageSize = 20;
@@ -73,6 +32,30 @@ class NotificationViewModel extends ChangeNotifier {
   String? _errorMessage;
   bool _disposed = false;
   int _generation = 0;
+
+  /// Id notifikasi yang sudah pernah dimunculkan sebagai notifikasi sistem.
+  final Set<String> _announcedIds = <String>{};
+
+  /// Refresh pertama hanya mencatat notifikasi lama (tanpa memunculkannya),
+  /// supaya HP tidak "meledak" notifikasi setiap aplikasi dibuka.
+  bool _baselineDone = false;
+
+  Timer? _pollTimer;
+
+  /// Maksimal notifikasi sistem yang dimunculkan satu per satu sekaligus.
+  static const int _maxPopupsPerCheck = 3;
+
+  /// Mulai polling berkala (NFR-09). Tiap [interval], daftar notifikasi
+  /// dibentuk ulang; yang baru dimunculkan sebagai notifikasi di atas layar.
+  void startPolling({Duration interval = const Duration(seconds: 15)}) {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(interval, (_) => refresh());
+  }
+
+  void stopPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+  }
 
   /// Item yang ditampilkan, maksimal [pageSize] per halaman (NFR-03).
   List<NotificationItem> get items =>
@@ -101,25 +84,65 @@ class NotificationViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _pollTimer?.cancel();
     super.dispose();
   }
 
-  /// Bentuk ulang daftar notifikasi dari data utas, komentar, dan laporan.
+  /// Muat ulang daftar notifikasi dari backend.
   Future<void> refresh() async {
+    // Belum login (tidak ada token): jangan memanggil server.
+    if (ApiService.instance.token == null) {
+      _isLoading = false;
+      if (!_disposed) notifyListeners();
+      return;
+    }
     final generation = ++_generation;
     try {
-      final drafts = await _collect();
+      final items = await _fetchFromServer();
       if (_disposed || generation != _generation) return;
-      drafts.sort((a, b) => b.time.compareTo(a.time));
-      _all = drafts.map(_toItem).toList(growable: false);
+      _all = items; // server sudah mengurutkan terbaru di atas
       _errorMessage = null;
-    } catch (_) {
+      _announceNew(_all);
+    } catch (e) {
       if (_disposed || generation != _generation) return;
-      _errorMessage =
-          'Gagal memuat notifikasi. Periksa koneksi lalu coba lagi.';
+      debugPrint('Notifikasi GAGAL dimuat: $e');
+      _errorMessage = e is ApiException
+          ? e.message
+          : 'Gagal memuat notifikasi. Periksa koneksi lalu coba lagi.';
     }
     _isLoading = false;
     notifyListeners();
+  }
+
+  /// Munculkan notifikasi sistem untuk item yang belum pernah diumumkan.
+  void _announceNew(List<NotificationItem> items) {
+    final fresh = <NotificationItem>[];
+    for (final n in items) {
+      if (_announcedIds.add(n.id) && _baselineDone && !n.isRead) {
+        fresh.add(n);
+      }
+    }
+    _baselineDone = true;
+    if (fresh.isEmpty) return;
+
+    // `items` sudah terurut terbaru di atas; tampilkan yang terlama dulu
+    // supaya yang terbaru berada paling atas di bilah notifikasi HP.
+    final shown = fresh.take(_maxPopupsPerCheck).toList().reversed;
+    for (final n in shown) {
+      NotificationService.show(
+        '${n.actorName} ${n.message}',
+        n.preview,
+        payload: n.id,
+      );
+    }
+
+    final rest = fresh.length - _maxPopupsPerCheck;
+    if (rest > 0) {
+      NotificationService.show(
+        'UnandSpace',
+        '+$rest notifikasi baru lainnya',
+      );
+    }
   }
 
   /// Tampilkan [pageSize] notifikasi berikutnya.
@@ -129,20 +152,29 @@ class NotificationViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Tandai satu notifikasi sebagai sudah dibaca.
+  /// Tandai satu notifikasi sebagai sudah dibaca (disimpan di server).
   void markAsRead(String id) {
-    if (!_readIds.add(id)) return;
-    _all = _all
-        .map((n) => n.id == id ? n.copyWith(isRead: true) : n)
-        .toList(growable: false);
+    final index = _all.indexWhere((n) => n.id == id);
+    if (index < 0 || _all[index].isRead) return;
+    _all = [
+      for (final n in _all) n.id == id ? n.copyWith(isRead: true) : n,
+    ];
     notifyListeners();
+    ApiService.instance.put('/notifications/$id/read').catchError((Object e) {
+      debugPrint('markAsRead GAGAL: $e');
+      return null;
+    });
   }
 
   /// Tandai semua notifikasi (termasuk yang belum ditampilkan) sudah dibaca.
   void markAllAsRead() {
-    _readIds.addAll(_all.map((n) => n.id));
-    _all = _all.map((n) => n.copyWith(isRead: true)).toList(growable: false);
+    if (_all.every((n) => n.isRead)) return;
+    _all = [for (final n in _all) n.copyWith(isRead: true)];
     notifyListeners();
+    ApiService.instance.put('/notifications/read-all').catchError((Object e) {
+      debugPrint('markAllAsRead GAGAL: $e');
+      return null;
+    });
   }
 
   /// Kembalikan item berdasarkan id (untuk keperluan navigasi).
@@ -154,179 +186,117 @@ class NotificationViewModel extends ChangeNotifier {
   }
 
   // ───────────────────────────────────────────────────────────────────────
-  // Pembentukan notifikasi
+  // Pengambilan data dari backend
   // ───────────────────────────────────────────────────────────────────────
 
-  NotificationItem _toItem(_Draft d) => NotificationItem(
-        id: d.id,
-        type: d.type,
-        actorName: d.actorName,
-        message: d.message,
-        preview: d.preview,
-        timeAgo: _timeAgo(d.time),
-        isRead: _readIds.contains(d.id),
-        isToday: _isSameDay(d.time, DateTime.now()),
-        destination: d.destination,
-        destinationId: d.destinationId,
+  static const int _serverPageSize = 20;
+  static const int _maxServerPages = 5;
+
+  Future<List<NotificationItem>> _fetchFromServer() async {
+    final result = <NotificationItem>[];
+    for (var page = 1; page <= _maxServerPages; page++) {
+      final res = await ApiService.instance.get(
+        '/notifications',
+        queryParams: {'page': '$page', 'limit': '$_serverPageSize'},
       );
-
-  Future<List<_Draft>> _collect() async {
-    final repo = ThreadRepository.instance;
-    final drafts = <_Draft>[];
-
-    for (final thread in repo.threads) {
-      final comments = await repo.fetchComments(thread.id);
-      drafts.addAll(_fromThread(thread, comments));
+      if (res is! List) {
+        throw const ApiException('Respons notifikasi dari server tidak valid.');
+      }
+      for (final raw in res) {
+        result.add(_fromMap(Map<String, dynamic>.from(raw as Map)));
+      }
+      if (res.length < _serverPageSize) break;
     }
-
-    List<Report> reports = const [];
-    try {
-      reports = await _reportRepository.getMyReports();
-    } catch (_) {
-      // Laporan gagal dimuat: notifikasi utas tetap ditampilkan.
-    }
-    drafts.addAll(reports.map(_fromReport));
-    return drafts;
+    return result;
   }
 
-  List<_Draft> _fromThread(ThreadPost thread, List<ThreadComment> comments) {
-    final me = _currentUserName;
-    final drafts = <_Draft>[];
-    final byId = <String, ThreadComment>{
-      for (final c in comments) c.id: c,
-    };
+  /// Kata kerja yang dipakai backend setelah nama pelaku, mis.
+  /// "Dea membalas komentar Anda ...". Dipakai untuk memisahkan nama
+  /// (ditebalkan di layar) dari sisa kalimat.
+  static const List<String> _verbs = [
+    'membalas',
+    'mengomentari',
+    'menyukai',
+    'menyematkan',
+    'mulai mengikuti',
+    'mengikuti',
+  ];
 
-    // Suara pada utas milik pengguna.
-    // Waktu suara tidak dicatat, jadi dipakai waktu utas dibuat / diubah.
-    if (thread.authorName == me && thread.upvoteCount > 0) {
-      drafts.add(_Draft(
-        id: 'tl:${thread.id}:${thread.upvoteCount}',
-        time: thread.updatedAt ?? thread.createdAt,
-        type: NotifType.like,
-        actorName: '${thread.upvoteCount} mahasiswa',
-        message: 'menyukai utas Anda',
-        preview: _snippet(thread.title),
-        destination: NotifDestination.thread,
-        destinationId: thread.id,
-      ));
+  NotificationItem _fromMap(Map<String, dynamic> m) {
+    final serverType = m['type']?.toString() ?? '';
+    final title = m['title']?.toString() ?? '';
+    final fullMessage = m['message']?.toString() ?? '';
+    final createdAt = m['created_at'] != null
+        ? (DateTime.tryParse(m['created_at'].toString()) ?? DateTime.now())
+        : DateTime.now();
+
+    String actor = title.isEmpty ? 'UnandSpace' : title;
+    String message = fullMessage;
+    String preview = '';
+
+    // "Nama kata-kerja ... \"cuplikan\"" -> nama, sisa kalimat, cuplikan.
+    for (final verb in _verbs) {
+      final idx = fullMessage.indexOf(' $verb ');
+      if (idx > 0) {
+        actor = fullMessage.substring(0, idx);
+        message = fullMessage.substring(idx + 1);
+        break;
+      }
+    }
+    final q = message.indexOf('"');
+    if (q > 0 && message.trimRight().endsWith('"')) {
+      preview = message.substring(q);
+      message = message.substring(0, q).trimRight();
+      if (message.endsWith(':')) {
+        message = message.substring(0, message.length - 1);
+      }
     }
 
-    for (final c in comments) {
-      if (c.isDeleted) continue;
-
-      // Komentar milik pengguna: cek suara dan jawaban terbaik.
-      if (c.authorName == me) {
-        if (c.upvoteCount > 0) {
-          drafts.add(_Draft(
-            id: 'cl:${c.id}:${c.upvoteCount}',
-            time: c.createdAt,
-            type: NotifType.like,
-            actorName: '${c.upvoteCount} mahasiswa',
-            message: 'menyukai komentar Anda',
-            preview: '"${_snippet(c.content)}"',
-            destination: NotifDestination.thread,
-            destinationId: thread.id,
-          ));
-        }
-        if (thread.acceptedCommentId == c.id && thread.authorName != me) {
-          drafts.add(_Draft(
-            id: 'acc:${thread.id}:${c.id}',
-            time: c.createdAt,
-            type: NotifType.reply,
-            actorName:
-                thread.isAnonymous ? 'Mahasiswa Anonim' : thread.authorName,
-            message: 'memilih komentar Anda sebagai jawaban terbaik',
-            preview: '"${_snippet(c.content)}"',
-            destination: NotifDestination.thread,
-            destinationId: thread.id,
-          ));
-        }
-        continue;
-      }
-
-      // Komentar orang lain: apakah ditujukan ke pengguna?
-      final parent = c.parentId == null ? null : byId[c.parentId];
-      final mentioned = _mentions(c.content, me);
-      final repliedToMe =
-          parent != null && !parent.isDeleted && parent.authorName == me;
-      final commentedOnMyThread =
-          c.parentId == null && thread.authorName == me;
-
-      final String message;
-      final NotifType type;
-      if (mentioned) {
+    final NotifType type;
+    switch (serverType) {
+      case 'upvote':
+        type = NotifType.like;
+      case 'announcement':
+      case 'pinned':
+        type = NotifType.announcement;
+      case 'report_status':
+        type = NotifType.moderation;
+      case 'new_follower':
         type = NotifType.mention;
-        message = 'menandai Anda di "${_snippet(thread.title, 40)}"';
-      } else if (repliedToMe) {
+      default: // comment, reply, accepted_answer
         type = NotifType.reply;
-        message = 'membalas komentar Anda';
-      } else if (commentedOnMyThread) {
-        type = NotifType.reply;
-        message = 'mengomentari utas Anda';
-      } else {
-        continue;
-      }
-
-      drafts.add(_Draft(
-        id: 'c:${c.id}',
-        time: c.createdAt,
-        type: type,
-        actorName: c.authorName,
-        message: message,
-        preview: '"${_snippet(c.content)}"',
-        destination: NotifDestination.thread,
-        destinationId: thread.id,
-      ));
     }
-    return drafts;
-  }
 
-  _Draft _fromReport(Report r) {
-    // Id laporan demo sudah diawali '#', jadi jangan ditambah lagi.
-    final code = r.code ?? (r.id.startsWith('#') ? r.id : '#${r.id}');
-    final String message;
-    final String preview;
-    switch (r.status) {
-      case ReportStatus.menunggu:
-        message = 'menerima laporan Anda $code';
-        preview = 'Laporan Anda sedang menunggu ditinjau moderator.';
-      case ReportStatus.diproses:
-        message = 'menghapus konten yang Anda laporkan ($code)';
-        preview = 'Terima kasih telah menjaga keamanan ruang diskusi Anda.';
-      case ReportStatus.ditolak:
-        message = 'menolak laporan Anda $code';
-        preview = 'Konten dinilai tidak melanggar aturan komunitas.';
+    final targetType = m['target_type']?.toString();
+    final targetId = m['target_id']?.toString();
+    NotifDestination destination = NotifDestination.none;
+    switch (targetType) {
+      case 'thread':
+      case 'comment':
+        destination = NotifDestination.thread;
+      case 'community':
+        destination = NotifDestination.community;
+      case 'report':
+        destination = NotifDestination.myReports;
     }
-    return _Draft(
-      id: 'r:${r.id}:${r.status.name}',
-      time: r.createdAt,
-      type: NotifType.moderation,
-      actorName: 'Tim Moderasi',
+
+    return NotificationItem(
+      id: m['id'].toString(),
+      type: type,
+      actorName: actor,
       message: message,
       preview: preview,
-      destination: NotifDestination.myReports,
+      timeAgo: _timeAgo(createdAt),
+      isRead: m['is_read'] == 1 || m['is_read'] == true,
+      isToday: _isSameDay(createdAt, DateTime.now()),
+      destination: destination,
+      destinationId: targetId,
     );
   }
 
   // ───────────────────────────────────────────────────────────────────────
   // Helper
   // ───────────────────────────────────────────────────────────────────────
-
-  /// True jika [content] menyebut pengguna lewat "@nama" (nama lengkap atau
-  /// nama depan).
-  static bool _mentions(String content, String me) {
-    final name = me.trim().toLowerCase();
-    if (name.isEmpty) return false;
-    final text = content.toLowerCase();
-    final first = name.split(RegExp(r'\s+')).first;
-    return text.contains('@$name') || text.contains('@$first');
-  }
-
-  static String _snippet(String text, [int max = 80]) {
-    final clean = text.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (clean.characters.length <= max) return clean;
-    return '${clean.characters.take(max)}...';
-  }
 
   static bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
