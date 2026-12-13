@@ -303,7 +303,9 @@ class _ExploreBodyState extends State<_ExploreBody> {
     super.dispose();
   }
 
-  List<Community> _filteredCommunities() {
+  List<Community> _filteredCommunities(
+    CommunityMembershipViewModel membership,
+  ) {
     final query = _query.trim().toLowerCase();
 
     final result = widget.communities.where((community) {
@@ -334,7 +336,13 @@ class _ExploreBodyState extends State<_ExploreBody> {
         break;
     }
 
-    return result;
+    // Komunitas yang diikuti selalu di atas. Urutan di dalam tiap kelompok
+    // tetap mengikuti pilihan urutan, jadi komunitas yang tidak diikuti lagi
+    // kembali ke kelompok bawah di posisi biasanya.
+    return [
+      ...result.where(membership.isMember),
+      ...result.where((community) => !membership.isMember(community)),
+    ];
   }
 
   void _openMyCommunities() {
@@ -353,7 +361,7 @@ class _ExploreBodyState extends State<_ExploreBody> {
     final membershipVM = context.watch<CommunityMembershipViewModel>();
     final wide = MediaQuery.sizeOf(context).width >= _kWideScreenWidth;
 
-    final visible = _filteredCommunities();
+    final visible = _filteredCommunities(membershipVM);
 
     final mine = membershipVM.memberOf(widget.communities)
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));

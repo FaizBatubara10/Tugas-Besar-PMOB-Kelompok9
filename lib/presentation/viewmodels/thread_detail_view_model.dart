@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:unand_space/data/repositories/follow_store.dart';
 import 'package:unand_space/data/repositories/thread_repository.dart';
 import 'package:unand_space/models/attachments.dart';
 import 'package:unand_space/models/thread_comment.dart';
@@ -11,20 +12,22 @@ enum CommentSort { newest, top }
 
 class ThreadDetailViewModel extends ChangeNotifier {
   ThreadDetailViewModel({
-    required this.isFollowed,
+    required bool isFollowed,
     required this.onToggleFollow,
     ThreadPost? thread,
     this.currentUser,
     ThreadRepository? repository,
     this._hiddenContent,
-  }) : _repository = repository ?? ThreadRepository.instance {
+  }) : _localFollowed = isFollowed,
+       _repository = repository ?? ThreadRepository.instance {
     _thread = thread;
     // Daftar komentar diperbarui otomatis saat ada komentar yang disembunyikan
     // atau ditampilkan kembali.
     _hiddenContent?.addListener(_onHiddenChanged);
+    FollowStore.instance.addListener(_onFollowChanged);
   }
 
-  bool isFollowed;
+  bool _localFollowed;
   final VoidCallback onToggleFollow;
   final UserProfile? currentUser;
   final ThreadRepository _repository;
@@ -37,6 +40,13 @@ class ThreadDetailViewModel extends ChangeNotifier {
   bool _disposed = false;
 
   ThreadPost? get thread => _thread;
+
+  /// Status ikuti penulis. Memakai data server bila id penulis diketahui;
+  /// kalau tidak, memakai status lokal dari layar pemanggil.
+  bool get isFollowed {
+    final id = _thread?.authorId;
+    return id != null ? FollowStore.instance.isFollowing(id) : _localFollowed;
+  }
   String? get errorMessage => _errorMessage;
   bool get isLoadingComments => _isLoadingComments;
   CommentSort get commentSort => _commentSort;
@@ -93,10 +103,17 @@ class ThreadDetailViewModel extends ChangeNotifier {
   bool _isHidden(ThreadComment comment) =>
       _hiddenContent?.isCommentHidden(comment.threadId, comment.id) ?? false;
 
-  void toggleFollow() {
-    isFollowed = !isFollowed;
-    onToggleFollow();
-    _notifyListeners();
+  /// Ikuti atau berhenti mengikuti penulis. Mengembalikan pesan error,
+  /// atau null bila berhasil.
+  Future<String?> toggleFollow() async {
+    final id = _thread?.authorId;
+    if (id == null) {
+      _localFollowed = !_localFollowed;
+      onToggleFollow();
+      _notifyListeners();
+      return null;
+    }
+    return FollowStore.instance.toggle(id);
   }
 
   Future<void> loadComments() async {
@@ -259,6 +276,8 @@ class ThreadDetailViewModel extends ChangeNotifier {
 
   void _onHiddenChanged() => _notifyListeners();
 
+  void _onFollowChanged() => _notifyListeners();
+
   void _notifyListeners() {
     if (!_disposed) notifyListeners();
   }
@@ -267,6 +286,7 @@ class ThreadDetailViewModel extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _hiddenContent?.removeListener(_onHiddenChanged);
+    FollowStore.instance.removeListener(_onFollowChanged);
     super.dispose();
   }
 }

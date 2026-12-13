@@ -5,6 +5,7 @@ import 'package:unand_space/models/report_target.dart';
 import 'package:unand_space/models/thread_comment.dart';
 import 'package:unand_space/models/thread_post.dart';
 import 'package:unand_space/models/user_profile.dart';
+import 'package:unand_space/config/routing/app_routes.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
 import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/presentation/viewmodels/thread_detail_view_model.dart';
@@ -146,6 +147,11 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
     }
   }
 
+  Future<void> _toggleFollow() async {
+    final error = await _viewModel.toggleFollow();
+    if (mounted && error != null) AppSnackbar.showError(context, error);
+  }
+
   Future<void> _voteThread(int vote) async {
     final error = await _viewModel.voteThread(vote);
     if (mounted && error != null) AppSnackbar.showError(context, error);
@@ -263,7 +269,7 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                       thread: _thread,
                       isOwnPost: widget.isOwnPost,
                       isFollowed: _viewModel.isFollowed,
-                      onToggleFollow: _viewModel.toggleFollow,
+                      onToggleFollow: _toggleFollow,
                       onVote: widget.isOwnPost ? null : _voteThread,
                       onEdit: widget.isOwnPost ? _editThread : null,
                       onDelete: widget.isOwnPost ? _deleteThread : null,
@@ -425,6 +431,17 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
     required bool isAccepted,
     required bool canReply,
   }) {
+    // Komentar sendiri, komentar dihapus, atau tanpa username: tidak bisa diketuk.
+    final profileUsername = (!isOwnComment && !comment.isDeleted)
+        ? comment.authorUsername
+        : null;
+    final VoidCallback? onOpenProfile = profileUsername == null
+        ? null
+        : () => Navigator.pushNamed(
+              context,
+              AppRoutes.userProfile,
+              arguments: profileUsername,
+            );
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Column(
@@ -432,15 +449,18 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 14,
-                backgroundColor: context.adaptiveAvatarBg,
-                child: Text(
-                  UserProfile.initialsOf(comment.authorName),
-                  style: TextStyle(
-                    fontSize: AppTypography.micro,
-                    color: context.adaptivePrimary,
-                    fontWeight: FontWeight.w700,
+              GestureDetector(
+                onTap: onOpenProfile,
+                child: CircleAvatar(
+                  radius: 14,
+                  backgroundColor: context.adaptiveAvatarBg,
+                  child: Text(
+                    UserProfile.initialsOf(comment.authorName),
+                    style: TextStyle(
+                      fontSize: AppTypography.micro,
+                      color: context.adaptivePrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -452,13 +472,16 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
                     Row(
                       children: [
                         Flexible(
-                          child: Text(
-                            comment.authorName,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: context.adaptiveTextPrimary,
-                              fontSize: AppTypography.label,
-                              fontWeight: FontWeight.w700,
+                          child: GestureDetector(
+                            onTap: onOpenProfile,
+                            child: Text(
+                              comment.authorName,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: context.adaptiveTextPrimary,
+                                fontSize: AppTypography.label,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),

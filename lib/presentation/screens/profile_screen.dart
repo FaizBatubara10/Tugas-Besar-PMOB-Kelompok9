@@ -1,6 +1,6 @@
 ﻿import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -18,6 +18,7 @@ import 'package:unand_space/core/utils/share_link.dart';
 import 'package:unand_space/presentation/viewmodels/notification_view_model.dart';
 import 'package:unand_space/presentation/viewmodels/profile_view_model.dart';
 import 'package:unand_space/presentation/widgets/app_bottom_nav.dart';
+import 'package:unand_space/presentation/widgets/thread_card.dart';
 import 'edit_profile_screen.dart';
 import 'my_reports_screen.dart';
 import 'settings_screen.dart';
@@ -49,19 +50,73 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     // Samakan data profil dengan akun yang sedang login (hanya sekali).
     context.read<ProfileViewModel>().seedFrom(widget.currentUser.name);
+    _loadMyThreads();
+    _loadLikedThreads();
   }
 
-  // Utas lama tersimpan dengan nama akun sebagai authorName, jadi filter
-  // tetap memakai nama akun login, bukan nama hasil edit.
-  List<ThreadPost> get _myThreads => _repository.threads
-      .where(
-        (thread) =>
-            !thread.isAnonymous && thread.authorName == widget.currentUser.name,
-      )
-      .toList();
+  /// Id utas milik sendiri dari server (urutan dari server). null = belum
+  /// dimuat atau gagal dimuat, lalu dipakai cadangan dari cache lokal.
+  List<String>? _myThreadIds;
 
-  List<ThreadPost> get _likedThreads =>
-      _repository.likedThreadsBy(widget.currentUser.name);
+  Future<void> _loadMyThreads() async {
+    try {
+      final mine = await _repository.fetchMyThreads();
+      if (!mounted) return;
+      setState(() => _myThreadIds = mine.map((t) => t.id).toList());
+    } catch (e) {
+      debugPrint('Utas profil GAGAL dimuat: $e');
+    }
+  }
+
+  // Utas milik sendiri dimuat dari server (umum + komunitas). Data tiap utas
+  // tetap dibaca dari cache, supaya vote, edit, dan hapus langsung terlihat.
+  // Utas anonim tidak ditampilkan di Profil.
+  List<ThreadPost> get _myThreads {
+    final ids = _myThreadIds;
+    if (ids == null) {
+      // Cadangan sebelum data server tiba (atau kalau gagal dimuat).
+      return _repository.threads
+          .where(
+            (thread) =>
+                !thread.isAnonymous &&
+                thread.authorName == widget.currentUser.name,
+          )
+          .toList();
+    }
+    final cache = {for (final t in _repository.threads) t.id: t};
+    return ids
+        .map((id) => cache[id])
+        .whereType<ThreadPost>()
+        .where((thread) => !thread.isAnonymous)
+        .toList();
+  }
+
+  /// Id utas yang disukai dari server (umum + komunitas). null = belum
+  /// dimuat atau gagal dimuat, lalu dipakai cadangan dari cache lokal.
+  List<String>? _likedThreadIds;
+
+  Future<void> _loadLikedThreads() async {
+    try {
+      final liked = await _repository.fetchLikedThreads();
+      if (!mounted) return;
+      setState(() => _likedThreadIds = liked.map((t) => t.id).toList());
+    } catch (e) {
+      debugPrint('Favorit profil GAGAL dimuat: $e');
+    }
+  }
+
+  // Daftar Favorit dimuat dari server. Data tiap utas tetap dibaca dari
+  // cache, dan utas yang suka-nya dibatalkan langsung hilang dari daftar.
+  List<ThreadPost> get _likedThreads {
+    final ids = _likedThreadIds;
+    if (ids == null) return _repository.likedThreadsBy(widget.currentUser.name);
+    final cache = {for (final t in _repository.threads) t.id: t};
+    return ids
+        .map((id) => cache[id])
+        .whereType<ThreadPost>()
+        .where((thread) => thread.myVote == 1)
+        .toList();
+  }
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -216,6 +271,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (!mounted || created == null) return;
     setState(() {});
+    _loadMyThreads();
     _showMessage('Postingan berhasil dibuat!');
   }
 
@@ -235,6 +291,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (!mounted) return;
     setState(() {});
+    _loadLikedThreads();
   }
 
   @override
@@ -262,6 +319,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         titleSpacing: 0,
         actions: [
+          IconButton(
+            tooltip: 'Edit profil',
+            onPressed: _openEditProfile,
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 34, height: 40),
+          ),
           IconButton(
             tooltip: 'Bagikan profil',
             onPressed: () => ShareLink.share(
@@ -321,13 +386,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 18),
                     _buildTabs(myThreads.length, likedThreads.length),
                     const SizedBox(height: 14),
-                    if (displayedThreads.isEmpty)
-                      _buildEmptyState()
-                    else
-                      ...displayedThreads.map(_buildThread),
+                    if (displayedThreads.isEmpty) _buildEmptyState(),
                   ],
                 ),
               ),
+              // Daftar utas selebar layar, sama seperti di Beranda.
+              ...displayedThreads.map(_buildThread),
             ],
           ),
         ),
@@ -390,7 +454,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ],
           ),
         ),
-        // Baris Avatar (menumpuk banner) + tombol Edit Profil
+        // Baris Avatar (menumpuk banner)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 62, 16, 0),
           child: Row(
@@ -474,36 +538,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ),
                   ],
-                ),
-              ),
-              const Spacer(),
-              OutlinedButton.icon(
-                onPressed: _openEditProfile,
-                icon: Icon(
-                  Icons.edit_outlined,
-                  size: 15,
-                  color: context.adaptivePrimary,
-                ),
-                label: Text(
-                  'Edit Profil',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: context.adaptivePrimary,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  side: BorderSide(
-                    color: context.adaptivePrimary.withValues(alpha: 0.45),
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
                 ),
               ),
             ],
@@ -775,8 +809,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           _buildTabItem(
             1,
-            Icons.bookmark_border_rounded,
-            'Favorit',
+            Icons.favorite_border_rounded,
+            'Disukai',
             '$likedThreadsCount',
           ),
         ],
@@ -870,14 +904,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Icon(
               isThreads
                   ? Icons.add_comment_outlined
-                  : Icons.bookmark_border_rounded,
+                  : Icons.favorite_border_rounded,
               size: 28,
               color: context.adaptivePrimary,
             ),
           ),
           const SizedBox(height: 16),
           Text(
-            isThreads ? 'Belum ada utas' : 'Belum ada utas favorit',
+            isThreads ? 'Belum ada utas' : 'Belum ada utas yang kamu sukai',
             style: TextStyle(
               color: context.adaptiveTextPrimary,
               fontSize: 16,
@@ -888,7 +922,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Text(
             isThreads
                 ? 'Mulai diskusi pertama Anda dan temui teman satu kampus.'
-                : 'Utas yang Anda sukai akan tersimpan di daftar Favorit ini.',
+                : 'Utas yang Anda sukai akan muncul di tab Disukai ini.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: context.adaptiveTextSecondary,
@@ -915,158 +949,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildThread(ThreadPost thread) {
-    final dark = context.isDarkMode;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: context.adaptiveSurface,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: dark
-                ? context.adaptiveBorder
-                : context.adaptiveBorder.withValues(alpha: 0.7),
-          ),
-        ),
-        child: InkWell(
-          onTap: () => _openThreadDetail(thread),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: context.adaptivePrimaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            thread.community.toLowerCase() == 'umum'
-                                ? Icons.public_rounded
-                                : Icons.groups_rounded,
-                            size: 11,
-                            color: context.adaptivePrimary,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            thread.community,
-                            style: TextStyle(
-                              color: context.adaptivePrimary,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      thread.timeLabel,
-                      style: TextStyle(
-                        color: context.adaptiveTextSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: 'Bagikan utas',
-                      onPressed: () => ShareLink.share(
-                        context,
-                        title: thread.title,
-                        text:
-                            'Lihat utas "${thread.title}" di UnandSpace:\n${ShareLink.thread(thread.id)}',
-                      ),
-                      icon: Icon(
-                        Icons.share_outlined,
-                        size: 17,
-                        color: context.adaptiveTextSecondary,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 28,
-                        height: 28,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  thread.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: context.adaptiveTextPrimary,
-                    fontSize: 15.5,
-                    height: 1.28,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (thread.content.trim().isNotEmpty &&
-                    thread.content.trim() != thread.title.trim()) ...[
-                  const SizedBox(height: 5),
-                  Text(
-                    thread.content,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: context.adaptiveTextSecondary,
-                      fontSize: 13,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    _threadAction(Icons.arrow_upward_rounded, '${thread.upvotes}'),
-                    const SizedBox(width: 8),
-                    _threadAction(
-                      Icons.chat_bubble_outline_rounded,
-                      '${thread.comments}',
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _threadAction(IconData icon, String value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: context.adaptiveSurfaceAlt,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13.5, color: context.adaptivePrimary),
-          const SizedBox(width: 5),
-          Text(
-            value,
-            style: TextStyle(
-              color: context.adaptiveTextSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
+    final isOwnPost = thread.authorName == widget.currentUser.name;
+    return ThreadCard(
+      thread: thread,
+      isOwnPost: isOwnPost,
+      isFollowed: false,
+      onToggleFollow: () {},
+      showFollowButton: false,
+      onOpenDetails: () => _openThreadDetail(thread),
     );
   }
 }
