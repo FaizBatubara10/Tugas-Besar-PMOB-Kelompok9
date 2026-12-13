@@ -90,3 +90,16 @@ class Moderator {
   final String name;
   final bool isCreator; // pembuat otomatis moderator dan tidak bisa dicabut
 }
+
+class UserSuggestion {
+  const UserSuggestion({required this.id, required this.fullName});
+
+  final String id;
+  final String fullName;
+
+  /// Untuk membaca hasil REST API: {"id": 7, "full_name": "Dea Putri"}
+  factory UserSuggestion.fromMap(Map<String, dynamic> m) => UserSuggestion(
+    id: m['id'].toString(),
+    fullName: m['full_name'] as String,
+  );
+}

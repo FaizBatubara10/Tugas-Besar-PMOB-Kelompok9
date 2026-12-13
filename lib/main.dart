@@ -1,8 +1,6 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/repositories/community_repository.dart';
 import 'package:unand_space/repositories/http_community_repository.dart';
 import 'package:unand_space/repositories/http_report_repository.dart';
@@ -13,14 +11,15 @@ import 'package:unand_space/presentation/viewmodels/my_reports_view_model.dart';
 import 'package:unand_space/presentation/viewmodels/notification_view_model.dart';
 import 'package:unand_space/presentation/viewmodels/profile_view_model.dart';
 import 'package:unand_space/presentation/viewmodels/theme_view_model.dart';
+
 import 'notification_service.dart';
 import 'services/app_session.dart';
+
 import 'package:unand_space/config/routing/app_routes.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
-import 'package:unand_space/core/utils/deep_link_handler.dart';
 
 /// Dipakai untuk membuka halaman dari luar widget tree, yaitu saat pengguna
-/// mengetuk notifikasi di bilah notifikasi HP atau membuka tautan unandspace://.
+/// mengetuk notifikasi di bilah notifikasi HP.
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
@@ -33,57 +32,35 @@ Future<void> main() async {
     },
   );
 
-  // Mulai mendengarkan tautan unandspace://utas/ID dan sejenisnya.
-  DeepLinkHandler.init(appNavigatorKey);
-
   runApp(const UnandSpaceApp());
 }
+
+/// Lebar maksimum seluruh aplikasi di layar lebar (web).
+const double _kAppMaxWidth = 1280;
+
+/// Lebar layar mulai dari mana tampilan diperbesar.
+const double _kWideScreenWidth = 900;
 
 /// Skala teks pada layar lebar.
 const double _kWideTextScale = 1.15;
 
-/// Mendukung drag/scroll dengan mouse dan trackpad di web selain sentuhan.
-class _AppScrollBehavior extends MaterialScrollBehavior {
-  const _AppScrollBehavior();
-
-  @override
-  Set<PointerDeviceKind> get dragDevices => const {
-    PointerDeviceKind.touch,
-    PointerDeviceKind.mouse,
-    PointerDeviceKind.trackpad,
-    PointerDeviceKind.stylus,
-    PointerDeviceKind.unknown,
-  };
-}
-
 /// Membungkus semua halaman dengan lebar maksimum yang responsif.
 Widget _responsiveShell(BuildContext context, Widget? child) {
   final mq = MediaQuery.of(context);
-  final wide = mq.size.width >= AppBreakpoints.wideScreen;
-  final dark = context.isDarkMode;
-  final outerBg = dark ? AppColors.darkBackground : AppColors.surfaceAlt;
+  final wide = mq.size.width >= _kWideScreenWidth;
 
   return ColoredBox(
-    color: outerBg,
+    color: Theme.of(context).scaffoldBackgroundColor,
     child: LayoutBuilder(
       builder: (context, box) {
-        final width = box.maxWidth < AppBreakpoints.maxAppWidth
+        final width = box.maxWidth < _kAppMaxWidth
             ? box.maxWidth
-            : AppBreakpoints.maxAppWidth;
-        final showFrameBorder = box.maxWidth > AppBreakpoints.maxAppWidth;
+            : _kAppMaxWidth;
 
         return Center(
-          child: Container(
+          child: SizedBox(
             width: width,
             height: box.maxHeight,
-            decoration: showFrameBorder
-                ? BoxDecoration(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    border: Border.symmetric(
-                      vertical: BorderSide(color: context.adaptiveBorder),
-                    ),
-                  )
-                : null,
             child: MediaQuery(
               data: wide
                   ? mq.copyWith(
@@ -100,10 +77,7 @@ Widget _responsiveShell(BuildContext context, Widget? child) {
 }
 
 class UnandSpaceApp extends StatelessWidget {
-  const UnandSpaceApp({
-    super.key,
-    this.reportRepository,
-  });
+  const UnandSpaceApp({super.key, this.reportRepository});
 
   /// Boleh diganti saat pengujian; default memakai data demo.
   final ReportRepository? reportRepository;
@@ -162,7 +136,6 @@ class UnandSpaceApp extends StatelessWidget {
                   title: 'UnandSpace',
                   debugShowCheckedModeBanner: false,
                   navigatorKey: appNavigatorKey,
-                  scrollBehavior: const _AppScrollBehavior(),
 
                   // Tema global aplikasi.
                   theme: AppTheme.light,
