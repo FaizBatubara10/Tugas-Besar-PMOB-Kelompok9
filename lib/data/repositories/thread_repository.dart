@@ -224,6 +224,14 @@ class ThreadRepository {
     }
   }
 
+  /// Daftar alamat foto dari server (bisa "/uploads/x.jpg" atau "https://...").
+  List<String> _photoUrlsOf(dynamic raw) {
+    if (raw is! List) return const [];
+    return List.unmodifiable(
+      raw.map((e) => e.toString()).where((u) => u.trim().isNotEmpty),
+    );
+  }
+
   ThreadPost _threadFromMap(Map<String, dynamic> m) {
     final anonymous = m['is_anonymous'] == 1 || m['is_anonymous'] == true;
     final rawAuthorId = m['author_id']?.toString();
@@ -246,6 +254,7 @@ class ThreadRepository {
       authorBadge: 'Anggota',
       isAnonymous: anonymous,
       community: m['community_name'] ?? 'Umum',
+      photoUrls: _photoUrlsOf(m['photos']),
       upvotes: int.tryParse(m['upvotes']?.toString() ?? '0') ?? 0,
       upvoteCount: int.tryParse(m['upvotes']?.toString() ?? '0') ?? 0,
       downvoteCount: int.tryParse(m['downvotes']?.toString() ?? '0') ?? 0,
@@ -332,12 +341,34 @@ class ThreadRepository {
     final String serverId;
     DateTime createdAt = DateTime.now();
     try {
-      final res = await ApiService.instance.post('/threads', body: {
-        'title': title,
-        'content': content,
-        'community_id': ?communityId,
-        'is_anonymous': isAnonymous,
-      });
+      final dynamic res;
+      if (photos.isEmpty) {
+        res = await ApiService.instance.post('/threads', body: {
+          'title': title,
+          'content': content,
+          'community_id': ?communityId,
+          'is_anonymous': isAnonymous,
+        });
+      } else {
+        // Vercel membatasi isi satu permintaan sekitar 4,5 MB.
+        final totalBytes = photos.fold<int>(0, (sum, p) => sum + p.length);
+        if (totalBytes > 4 * 1024 * 1024) {
+          throw const ThreadException(
+            'Total ukuran foto terlalu besar (maksimal sekitar 4 MB). '
+            'Kurangi jumlah foto atau pilih foto yang lebih kecil.',
+          );
+        }
+        res = await ApiService.instance.postMultipart(
+          '/threads',
+          fields: {
+            'title': title,
+            'content': content,
+            'community_id': ?communityId,
+            'is_anonymous': isAnonymous.toString(),
+          },
+          files: photos,
+        );
+      }
       final m = Map<String, dynamic>.from(res as Map);
       serverId = m['id'].toString();
       if (m['created_at'] != null) {

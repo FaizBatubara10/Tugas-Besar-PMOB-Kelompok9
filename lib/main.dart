@@ -17,6 +17,11 @@ import 'package:unand_space/presentation/viewmodels/theme_view_model.dart';
 import 'notification_service.dart';
 import 'firebase_options.dart';
 import 'services/app_session.dart';
+import 'services/api_service.dart';
+import 'services/token_store.dart';
+
+import 'package:unand_space/core/utils/deep_link_handler.dart';
+import 'package:unand_space/models/user_profile.dart';
 
 import 'package:unand_space/config/routing/app_routes.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
@@ -39,7 +44,52 @@ Future<void> main() async {
     },
   );
 
-  runApp(const UnandSpaceApp());
+  // Tautan unandspace://utas/ID (deep link).
+  DeepLinkHandler.init(appNavigatorKey);
+
+  // "Ingat saya": pulihkan sesi dari token yang tersimpan.
+  final restored = await _restoreSession();
+
+  runApp(
+    UnandSpaceApp(initialRoute: restored ? AppRoutes.home : AppRoutes.login),
+  );
+
+  if (restored) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      DeepLinkHandler.openPending();
+    });
+  }
+}
+
+/// Membaca token tersimpan lalu memeriksanya ke server (GET /users/me).
+/// Mengembalikan true jika sesi berhasil dipulihkan. Token yang ditolak
+/// server (kedaluwarsa/akun dihapus) dihapus; kegagalan jaringan tidak
+/// menghapus token, pengguna hanya diminta login untuk kali ini.
+Future<bool> _restoreSession() async {
+  final token = await TokenStore.read();
+  if (token == null || token.isEmpty) return false;
+
+  ApiService.instance.setToken(token);
+  try {
+    final res = await ApiService.instance
+        .get('/users/me')
+        .timeout(const Duration(seconds: 10));
+    UserProfile.current = UserProfile.fromApi(
+      Map<String, dynamic>.from(res as Map),
+    );
+    try {
+      await NotificationService.registerInstallationIdWithBackend();
+    } catch (_) {}
+    return true;
+  } on ApiException catch (e) {
+    if (e.statusCode == 401 || e.statusCode == 403 || e.statusCode == 404) {
+      await TokenStore.clear();
+    }
+  } catch (_) {
+    // Jaringan lambat/tidak ada: token dibiarkan, tampilkan layar login.
+  }
+  ApiService.instance.setToken(null);
+  return false;
 }
 
 /// Lebar maksimum seluruh aplikasi di layar lebar (web).
@@ -84,7 +134,10 @@ Widget _responsiveShell(BuildContext context, Widget? child) {
 }
 
 class UnandSpaceApp extends StatelessWidget {
-  const UnandSpaceApp({super.key, this.reportRepository});
+  const UnandSpaceApp({super.key, this.reportRepository, this.initialRoute});
+
+  /// Halaman awal; default layar login, atau Beranda jika sesi dipulihkan.
+  final String? initialRoute;
 
   /// Boleh diganti saat pengujian; default memakai data demo.
   final ReportRepository? reportRepository;
@@ -149,7 +202,7 @@ class UnandSpaceApp extends StatelessWidget {
                   darkTheme: AppTheme.dark,
                   themeMode: themeVM.themeMode,
 
-                  initialRoute: AppRoutes.login,
+                  initialRoute: initialRoute ?? AppRoutes.login,
                   onGenerateRoute: AppRoutes.onGenerateRoute,
                   onUnknownRoute: AppRoutes.onUnknownRoute,
 

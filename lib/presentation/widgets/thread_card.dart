@@ -5,6 +5,7 @@ import 'package:unand_space/models/thread_post.dart';
 import 'package:unand_space/models/user_profile.dart';
 import 'package:unand_space/config/routing/app_routes.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/image_source.dart';
 import 'package:unand_space/core/utils/share_link.dart';
 import 'package:unand_space/presentation/viewmodels/hidden_content_view_model.dart';
 import 'report_menu.dart';
@@ -422,6 +423,15 @@ class ThreadCard extends StatelessWidget {
       );
   }
 
+  Widget _photoPlaceholder(BuildContext context) {
+    return Container(
+      color: context.adaptiveSurfaceVariant,
+      child: Center(
+        child: Icon(Icons.image_outlined, size: 28, color: context.adaptiveTextSecondary),
+      ),
+    );
+  }
+
   Widget _photoItem(BuildContext context, int index) {
     if (index < thread.photos.length) {
       return Image.memory(
@@ -431,12 +441,21 @@ class ThreadCard extends StatelessWidget {
         height: double.infinity,
       );
     }
-    return Container(
-      color: context.adaptiveSurfaceVariant,
-      child: Center(
-        child: Icon(Icons.image_outlined, size: 28, color: context.adaptiveTextSecondary),
-      ),
-    );
+    // Foto yang tersimpan di server.
+    final urlIndex = index - thread.photos.length;
+    if (urlIndex < thread.photoUrls.length) {
+      final provider = imageProviderFor(thread.photoUrls[urlIndex]);
+      if (provider != null) {
+        return Image(
+          image: provider,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          errorBuilder: (context, _, _) => _photoPlaceholder(context),
+        );
+      }
+    }
+    return _photoPlaceholder(context);
   }
 
   /// Media Grid layout ala X/Twitter:

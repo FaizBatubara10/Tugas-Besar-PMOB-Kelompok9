@@ -24,8 +24,11 @@ class ThreadPost {
   final bool isAnonymous;
   final String community;
 
-  /// Foto asli yang dipilih dari galeri.
+  /// Foto asli yang dipilih dari galeri (di memori, sebelum/ sesudah dikirim).
   final List<Uint8List> photos;
+
+  /// Alamat foto yang tersimpan di server (hasil GET /threads).
+  final List<String> photoUrls;
 
   /// Jumlah foto placeholder untuk data contoh (seed) yang tidak punya berkas.
   final int placeholderPhotoCount;
@@ -62,6 +65,7 @@ class ThreadPost {
     required this.isAnonymous,
     this.community = 'Umum',
     this.photos = const [],
+    this.photoUrls = const [],
     this.placeholderPhotoCount = 0,
     this.linkUrl,
     this.poll,
@@ -81,7 +85,8 @@ class ThreadPost {
   }) : upvoteCount = upvoteCount ?? (upvotes > 0 ? upvotes : 0),
        downvoteCount = downvoteCount ?? (upvotes < 0 ? -upvotes : 0);
 
-  int get photoCount => photos.length + placeholderPhotoCount;
+  int get photoCount =>
+      photos.length + photoUrls.length + placeholderPhotoCount;
   int get score => upvotes;
 
   /// Mode anonim: nama asli tidak ditampilkan.
@@ -102,6 +107,7 @@ class ThreadPost {
     List<String>? topics,
     String? community,
     List<Uint8List>? photos,
+    List<String>? photoUrls,
     int? upvotes,
     int? upvoteCount,
     int? downvoteCount,
@@ -131,6 +137,7 @@ class ThreadPost {
       isAnonymous: isAnonymous ?? this.isAnonymous,
       community: community ?? this.community,
       photos: photos ?? this.photos,
+      photoUrls: photoUrls ?? this.photoUrls,
       placeholderPhotoCount: placeholderPhotoCount,
       linkUrl: linkUrl,
       poll: poll,

@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart'
     show kIsWeb, debugPrint, defaultTargetPlatform, TargetPlatform;
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 
 class ApiConfig {
   ApiConfig._();
@@ -130,6 +132,79 @@ class ApiService {
 
   Future<dynamic> delete(String endpoint) {
     return _request('DELETE', endpoint, timeout: const Duration(seconds: 20));
+  }
+
+  /// Kirim formulir multipart (teks + file gambar), mis. membuat utas dengan
+  /// foto. [files] berisi byte gambar; field-nya bernama [fileField].
+  Future<dynamic> postMultipart(
+    String endpoint, {
+    required Map<String, String> fields,
+    required List<Uint8List> files,
+    String fileField = 'photos',
+  }) async {
+    final candidates = ApiConfig.candidateBaseUrls;
+    Object? lastError;
+
+    for (final candidateBase in candidates) {
+      final uri = Uri.parse('$candidateBase$endpoint');
+      final sw = Stopwatch()..start();
+      try {
+        // MultipartRequest hanya bisa dikirim sekali, jadi dibuat per percobaan.
+        final request = http.MultipartRequest('POST', uri)
+          ..headers['Accept'] = 'application/json'
+          ..fields.addAll(fields);
+        if (_token != null) {
+          request.headers['Authorization'] = 'Bearer $_token';
+        }
+        for (var i = 0; i < files.length; i++) {
+          final mime = _imageMime(files[i]);
+          final ext = mime.subtype == 'jpeg' ? 'jpg' : mime.subtype;
+          request.files.add(
+            http.MultipartFile.fromBytes(
+              fileField,
+              files[i],
+              filename: 'foto${i + 1}.$ext',
+              contentType: mime,
+            ),
+          );
+        }
+        final streamed = await (_clientForTesting?.send(request) ??
+                request.send())
+            .timeout(const Duration(seconds: 60));
+        final response = await http.Response.fromStream(streamed);
+        ApiConfig.markResolved(candidateBase);
+        debugPrint(
+          '[API] POST $uri -> ${response.statusCode} (${sw.elapsedMilliseconds}ms)',
+        );
+        return _processResponse(response);
+      } on ApiException {
+        rethrow;
+      } catch (e) {
+        debugPrint('[API] POST $uri GAGAL (${sw.elapsedMilliseconds}ms): $e');
+        lastError = e;
+      }
+    }
+
+    throw ApiException(
+      _errorMessage(lastError),
+      lastError is ApiException ? lastError.statusCode : null,
+    );
+  }
+
+  /// Menebak jenis gambar dari byte pertamanya.
+  static MediaType _imageMime(Uint8List b) {
+    if (b.length > 3 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E) {
+      return MediaType('image', 'png');
+    }
+    if (b.length > 3 && b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46) {
+      return MediaType('image', 'gif');
+    }
+    if (b.length > 12 &&
+        b[0] == 0x52 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x46 &&
+        b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42 && b[11] == 0x50) {
+      return MediaType('image', 'webp');
+    }
+    return MediaType('image', 'jpeg');
   }
 
   Future<dynamic> _request(

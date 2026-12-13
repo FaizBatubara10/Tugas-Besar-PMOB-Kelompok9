@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'package:unand_space/data/repositories/thread_repository.dart';
 import 'package:unand_space/models/user_profile.dart';
 import 'api_service.dart';
+import 'token_store.dart';
 
 /// Sesi login aplikasi.
 ///
@@ -18,6 +21,7 @@ class AppSession {
 
   static void signOut() {
     ApiService.instance.setToken(null);
+    unawaited(TokenStore.clear());
     UserProfile.current = UserProfile.demo;
     ThreadRepository.instance.reset();
     generation.value++;

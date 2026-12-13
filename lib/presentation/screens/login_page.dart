@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:unand_space/models/user_profile.dart';
 import 'package:unand_space/config/routing/app_routes.dart';
 import 'package:unand_space/services/api_service.dart';
+import 'package:unand_space/services/token_store.dart';
 import 'package:unand_space/presentation/viewmodels/notification_view_model.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
 import 'package:unand_space/core/utils/validators.dart';
@@ -24,7 +25,7 @@ class _UnandspaceCampusAuthenticationState
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _obscure = true;
-  bool _remember = false;
+  bool _remember = true;
   bool _loading = false;
 
   InputDecoration _decoration(
@@ -73,7 +74,14 @@ class _UnandspaceCampusAuthenticationState
         body: {'email': email, 'password': password},
       );
       final data = Map<String, dynamic>.from(res as Map);
-      ApiService.instance.setToken(data['token'].toString());
+      final token = data['token'].toString();
+      ApiService.instance.setToken(token);
+      // "Ingat saya": simpan token supaya tidak perlu login ulang.
+      if (_remember) {
+        await TokenStore.save(token);
+      } else {
+        await TokenStore.clear();
+      }
       await NotificationService.registerInstallationIdWithBackend();
       UserProfile.current = UserProfile.fromApi(
         Map<String, dynamic>.from(data['user'] as Map),

@@ -20,9 +20,9 @@ const fileFilter = (_req, file, cb) => {
 };
 
 // ─── Batas ukuran ───────────────────────────────────────────────────
-// Vercel membatasi isi satu permintaan sekitar 4,5 MB. Dengan maksimal 3 foto
-// per utas, batas per foto di Vercel dibuat 1,4 MB agar totalnya tetap muat.
-const defaultMaxMB = process.env.VERCEL ? 1.4 : 3;
+// Vercel membatasi isi satu permintaan sekitar 4,5 MB (semua foto digabung),
+// jadi di sana batas per foto dibuat 4 MB; aplikasi juga memeriksa totalnya.
+const defaultMaxMB = process.env.VERCEL ? 4 : 3;
 const maxSizeMB = parseFloat(process.env.MAX_PHOTO_SIZE_MB) || defaultMaxMB;
 const maxSizeBytes = Math.floor(maxSizeMB * 1024 * 1024);
 
@@ -32,11 +32,27 @@ const upload = multer({
   limits: { fileSize: maxSizeBytes },
 });
 
+// Mengubah error multer menjadi pesan 400 yang jelas (bukan 500).
+function friendly(handler) {
+  return (req, res, next) =>
+    handler(req, res, (err) => {
+      if (err) {
+        err.statusCode = 400;
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          err.message = `Ukuran foto maksimal ${maxSizeMB} MB.`;
+        } else if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+          err.message = 'Maksimal 3 foto per utas.';
+        }
+      }
+      next(err);
+    });
+}
+
 /** Maksimal 3 gambar dengan nama field 'photos' */
-const uploadPhotos = upload.array('photos', 3);
+const uploadPhotos = friendly(upload.array('photos', 3));
 
 /** Satu gambar dengan nama field 'image' */
-const uploadSingle = upload.single('image');
+const uploadSingle = friendly(upload.single('image'));
 
 // ─── Simpan file, kembalikan alamatnya ──────────────────────────────
 // Online (Vercel Blob): mengembalikan alamat https:// penuh.
