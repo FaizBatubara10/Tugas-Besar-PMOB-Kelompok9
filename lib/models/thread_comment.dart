@@ -7,6 +7,7 @@ class ThreadComment {
     required this.id,
     required this.threadId,
     required this.authorName,
+    this.authorUsername,
     required this.authorBadge,
     required this.content,
     required this.createdAt,
@@ -26,6 +27,9 @@ class ThreadComment {
   final String id;
   final String threadId;
   final String authorName;
+
+  /// Username publik penulis (null untuk data lama/seed).
+  final String? authorUsername;
   final String authorBadge;
   final String content;
   final DateTime createdAt;
@@ -64,6 +68,7 @@ class ThreadComment {
       id: id,
       threadId: threadId,
       authorName: authorName,
+      authorUsername: authorUsername,
       authorBadge: authorBadge,
       content: content ?? this.content,
       createdAt: createdAt,

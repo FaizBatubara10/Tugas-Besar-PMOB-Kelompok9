@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:unand_space/data/repositories/follow_store.dart';
 import 'package:unand_space/data/repositories/thread_repository.dart';
 import 'package:unand_space/models/thread_post.dart';
 import 'package:unand_space/models/user_profile.dart';
@@ -34,7 +34,6 @@ class _SearchScreenState extends State<SearchScreen> {
 
   final _searchController = TextEditingController();
   final _repository = ThreadRepository.instance;
-  final _followedAuthors = <String>{};
 
   String _query = '';
 
@@ -60,7 +59,29 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    // Tombol Ikuti memakai status bersama (server), jadi layar ikut diperbarui
+    // saat status berubah di tempat lain.
+    FollowStore.instance.addListener(_onFollowChanged);
+  }
+
+  void _onFollowChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleFollow(ThreadPost thread) async {
+    final id = thread.authorId;
+    final error = id == null
+        ? 'Pengguna ini tidak dapat diikuti.'
+        : await FollowStore.instance.toggle(id);
+    if (!mounted) return;
+    if (error != null) AppSnackbar.showError(context, error);
+  }
+
+  @override
   void dispose() {
+    FollowStore.instance.removeListener(_onFollowChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -88,14 +109,8 @@ class _SearchScreenState extends State<SearchScreen> {
           thread: thread,
           currentUser: widget.currentUser,
           isOwnPost: isOwnPost,
-          isFollowed: _followedAuthors.contains(thread.authorName),
-          onToggleFollow: () {
-            setState(() {
-              if (!_followedAuthors.add(thread.authorName)) {
-                _followedAuthors.remove(thread.authorName);
-              }
-            });
-          },
+          isFollowed: FollowStore.instance.isFollowing(thread.authorId),
+          onToggleFollow: () => _toggleFollow(thread),
         ),
       ),
     ).then((_) {
@@ -358,14 +373,8 @@ class _SearchScreenState extends State<SearchScreen> {
         return ThreadCard(
           thread: thread,
           isOwnPost: isOwnPost,
-          isFollowed: _followedAuthors.contains(thread.authorName),
-          onToggleFollow: () {
-            setState(() {
-              if (!_followedAuthors.add(thread.authorName)) {
-                _followedAuthors.remove(thread.authorName);
-              }
-            });
-          },
+          isFollowed: FollowStore.instance.isFollowing(thread.authorId),
+          onToggleFollow: () => _toggleFollow(thread),
           onOpenDetails: () => _openThread(thread),
           onEdit: isOwnPost ? () => _editThread(thread) : null,
           onDelete: isOwnPost ? () => _deleteThread(thread) : null,
