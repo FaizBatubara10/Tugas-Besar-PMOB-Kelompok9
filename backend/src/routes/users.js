@@ -202,6 +202,54 @@ router.get('/search', async (req, res, next) => {
   }
 });
 
+// ─── GET /by-username/:username ─────────────────────────────────────
+// Profil publik: hanya kolom yang aman ditampilkan. Email dan password
+// TIDAK ikut. Harus berada di atas '/:id' agar tidak tertangkap route itu.
+router.get('/by-username/:username', async (req, res, next) => {
+  try {
+    const username = normalizeUsername(req.params.username);
+    const [rows] = await pool.query(
+      `SELECT id, full_name, username, bio, avatar_url, linkedin_url, karma, created_at
+       FROM users WHERE username = ?`,
+      [username],
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'Pengguna tidak ditemukan.',
+      });
+    }
+
+    const target = rows[0];
+    const [followers] = await pool.query(
+      'SELECT COUNT(*) AS total FROM user_follows WHERE following_id = ?',
+      [target.id],
+    );
+    const [following] = await pool.query(
+      'SELECT COUNT(*) AS total FROM user_follows WHERE follower_id = ?',
+      [target.id],
+    );
+    const [mine] = await pool.query(
+      'SELECT 1 FROM user_follows WHERE follower_id = ? AND following_id = ? LIMIT 1',
+      [req.user.id, target.id],
+    );
+
+    res.json({
+      success: true,
+      data: {
+        ...target,
+        is_me: String(target.id) === String(req.user.id),
+        followers_count: Number(followers[0].total),
+        following_count: Number(following[0].total),
+        is_following: mine.length > 0,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ─── GET /:id ───────────────────────────────────────────────────────
 router.get('/:id', async (req, res, next) => {
   try {
