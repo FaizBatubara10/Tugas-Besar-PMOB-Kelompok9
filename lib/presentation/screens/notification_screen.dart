@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/data/repositories/thread_repository.dart';
@@ -14,8 +13,8 @@ import 'package:unand_space/presentation/screens/thread_detail_screen.dart';
 import 'package:unand_space/presentation/viewmodels/notification_view_model.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
 import 'package:unand_space/presentation/widgets/app_bottom_nav.dart';
+
 import 'main_shell.dart';
-import 'profile_screen.dart';
 
 /// Halaman Notifikasi UnandSpace.
 /// Status notifikasi tetap sinkron dengan global Provider.
@@ -42,8 +41,7 @@ const _activityTypes = {
 List<NotificationItem> _only(
   List<NotificationItem> items,
   Set<NotifType> types,
-) =>
-    items.where((n) => types.contains(n.type)).toList();
+) => items.where((n) => types.contains(n.type)).toList();
 
 class _NotificationBody extends StatefulWidget {
   final bool showBottomNav;
@@ -94,10 +92,8 @@ class _NotificationBodyState extends State<_NotificationBody>
       return;
     }
 
-    Navigator.of(context).pushNamed<void>(
-      AppRoutes.profile,
-      arguments: UserProfile.current,
-    );
+    Navigator.of(context)
+        .pushNamed<void>(AppRoutes.profile, arguments: UserProfile.current);
   }
 
   Future<void> _openCreateForm() async {
@@ -115,9 +111,7 @@ class _NotificationBodyState extends State<_NotificationBody>
     vm.refresh();
 
     messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Postingan berhasil dibuat!'),
-      ),
+      const SnackBar(content: Text('Postingan berhasil dibuat!')),
     );
   }
 
@@ -136,16 +130,14 @@ class _NotificationBodyState extends State<_NotificationBody>
         final destId = item.destinationId;
         if (destId == null) return;
 
-        final ThreadPost? post =
-            await ThreadRepository.instance.fetchThreadById(destId);
+        final ThreadPost? post = await ThreadRepository.instance
+            .fetchThreadById(destId);
 
         if (!context.mounted) return;
 
         if (post == null) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Utas tidak lagi tersedia.'),
-            ),
+            const SnackBar(content: Text('Utas tidak lagi tersedia.')),
           );
           return;
         }
@@ -189,9 +181,7 @@ class _NotificationBodyState extends State<_NotificationBody>
 
         if (community == null) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Komunitas tidak ditemukan.'),
-            ),
+            const SnackBar(content: Text('Komunitas tidak ditemukan.')),
           );
           return;
         }
@@ -201,9 +191,7 @@ class _NotificationBodyState extends State<_NotificationBody>
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => CommunityDetailScreen(
-              community: target,
-            ),
+            builder: (_) => CommunityDetailScreen(community: target),
           ),
         );
         break;
@@ -212,9 +200,7 @@ class _NotificationBodyState extends State<_NotificationBody>
         if (context.mounted) {
           await Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) => const MyReportsScreen(),
-            ),
+            MaterialPageRoute(builder: (_) => const MyReportsScreen()),
           );
 
           if (context.mounted) {
@@ -241,9 +227,7 @@ class _NotificationBodyState extends State<_NotificationBody>
 
   @override
   Widget build(BuildContext context) {
-    return FaizThemed(
-      child: Builder(builder: _buildThemed),
-    );
+    return FaizThemed(child: Builder(builder: _buildThemed));
   }
 
   Widget _buildThemed(BuildContext context) {
@@ -294,67 +278,44 @@ class _NotificationBodyState extends State<_NotificationBody>
               ),
             ),
           ),
-          Divider(
-            height: 1,
-            color: theme.dividerColor,
-          ),
+          Divider(height: 1, color: theme.dividerColor),
           Expanded(
             child: vm.isLoading && vm.items.isEmpty
-                ? const Center(
-                    child: CircularProgressIndicator(),
-                  )
+                ? const Center(child: CircularProgressIndicator())
                 : vm.errorMessage != null && vm.items.isEmpty
-                    ? _ErrorNotif(
-                        message: vm.errorMessage!,
-                        onRetry: vm.refresh,
-                      )
-                    : TabBarView(
-                        controller: _tabController,
-                        children: [
-                          _NotifList(
-                            todayItems: vm.todayItems,
-                            previousItems: vm.previousItems,
-                            allRead: vm.allRead,
-                            onRefresh: vm.refresh,
-                            hasMore: vm.hasMore,
-                            onLoadMore: vm.loadMore,
-                            onTap: (id) =>
-                                _handleNotifTap(context, vm, id),
-                          ),
-                          _NotifList(
-                            todayItems: _only(
-                              vm.todayItems,
-                              _repliesTypes,
-                            ),
-                            previousItems: _only(
-                              vm.previousItems,
-                              _repliesTypes,
-                            ),
-                            allRead: vm.allRead,
-                            onRefresh: vm.refresh,
-                            hasMore: vm.hasMore,
-                            onLoadMore: vm.loadMore,
-                            onTap: (id) =>
-                                _handleNotifTap(context, vm, id),
-                          ),
-                          _NotifList(
-                            todayItems: _only(
-                              vm.todayItems,
-                              _activityTypes,
-                            ),
-                            previousItems: _only(
-                              vm.previousItems,
-                              _activityTypes,
-                            ),
-                            allRead: vm.allRead,
-                            onRefresh: vm.refresh,
-                            hasMore: vm.hasMore,
-                            onLoadMore: vm.loadMore,
-                            onTap: (id) =>
-                                _handleNotifTap(context, vm, id),
-                          ),
-                        ],
+                ? _ErrorNotif(message: vm.errorMessage!, onRetry: vm.refresh)
+                : TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _NotifList(
+                        todayItems: vm.todayItems,
+                        previousItems: vm.previousItems,
+                        allRead: vm.allRead,
+                        onRefresh: vm.refresh,
+                        hasMore: vm.hasMore,
+                        onLoadMore: vm.loadMore,
+                        onTap: (id) => _handleNotifTap(context, vm, id),
                       ),
+                      _NotifList(
+                        todayItems: _only(vm.todayItems, _repliesTypes),
+                        previousItems: _only(vm.previousItems, _repliesTypes),
+                        allRead: vm.allRead,
+                        onRefresh: vm.refresh,
+                        hasMore: vm.hasMore,
+                        onLoadMore: vm.loadMore,
+                        onTap: (id) => _handleNotifTap(context, vm, id),
+                      ),
+                      _NotifList(
+                        todayItems: _only(vm.todayItems, _activityTypes),
+                        previousItems: _only(vm.previousItems, _activityTypes),
+                        allRead: vm.allRead,
+                        onRefresh: vm.refresh,
+                        hasMore: vm.hasMore,
+                        onLoadMore: vm.loadMore,
+                        onTap: (id) => _handleNotifTap(context, vm, id),
+                      ),
+                    ],
+                  ),
           ),
         ],
       ),
@@ -386,10 +347,7 @@ class _NotificationBodyState extends State<_NotificationBody>
       automaticallyImplyLeading: false,
       leading: widget.showBottomNav
           ? IconButton(
-              icon: Icon(
-                Icons.arrow_back,
-                color: colors.onSurface,
-              ),
+              icon: Icon(Icons.arrow_back, color: colors.onSurface),
               onPressed: () => Navigator.maybePop(context),
             )
           : null,
@@ -417,10 +375,7 @@ class _NotificationBodyState extends State<_NotificationBody>
               ),
               Text(
                 'Universitas Andalas',
-                style: TextStyle(
-                  color: colors.onSurfaceVariant,
-                  fontSize: 10,
-                ),
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
               ),
             ],
           ),
@@ -482,11 +437,7 @@ class _NotificationBodyState extends State<_NotificationBody>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.done_all,
-                        size: 13,
-                        color: colors.primary,
-                      ),
+                      Icon(Icons.done_all, size: 13, color: colors.primary),
                       const SizedBox(width: 3),
                       Text(
                         'Tandai dibaca',
@@ -545,8 +496,7 @@ class _NotifList extends StatelessWidget {
                   height: MediaQuery.sizeOf(context).height * 0.5,
                   child: const _EmptyNotif(),
                 ),
-                if (hasMore)
-                  _LoadMoreButton(onPressed: onLoadMore),
+                if (hasMore) _LoadMoreButton(onPressed: onLoadMore),
               ],
             )
           : ListView(
@@ -558,9 +508,7 @@ class _NotifList extends StatelessWidget {
                     label: 'HARI INI',
                     badge: todayUnread > 0 ? '$todayUnread baru' : null,
                   ),
-                  ...todayItems.map(
-                    (n) => _NotifTile(item: n, onTap: onTap),
-                  ),
+                  ...todayItems.map((n) => _NotifTile(item: n, onTap: onTap)),
                 ],
                 if (previousItems.isNotEmpty) ...[
                   const _SectionHeader(label: 'SEBELUMNYA'),
@@ -568,10 +516,8 @@ class _NotifList extends StatelessWidget {
                     (n) => _NotifTile(item: n, onTap: onTap),
                   ),
                 ],
-                if (hasMore)
-                  _LoadMoreButton(onPressed: onLoadMore),
-                if (allRead && !hasMore)
-                  const _AllReadFooter(),
+                if (hasMore) _LoadMoreButton(onPressed: onLoadMore),
+                if (allRead && !hasMore) const _AllReadFooter(),
                 const SizedBox(height: 24),
               ],
             ),
@@ -584,10 +530,7 @@ class _NotifList extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.label,
-    this.badge,
-  });
+  const _SectionHeader({required this.label, this.badge});
 
   final String label;
   final String? badge;
@@ -612,10 +555,7 @@ class _SectionHeader extends StatelessWidget {
           if (badge != null) ...[
             const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 7,
-                vertical: 2,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
                 color: colors.primaryContainer,
                 borderRadius: BorderRadius.circular(8),
@@ -641,10 +581,7 @@ class _SectionHeader extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _NotifTile extends StatefulWidget {
-  const _NotifTile({
-    required this.item,
-    required this.onTap,
-  });
+  const _NotifTile({required this.item, required this.onTap});
 
   final NotificationItem item;
   final void Function(String) onTap;
@@ -668,10 +605,7 @@ class _NotifTileState extends State<_NotifTile>
       value: widget.item.isRead ? 0.0 : 1.0,
     );
 
-    _dotFade = CurvedAnimation(
-      parent: _dotController,
-      curve: Curves.easeOut,
-    );
+    _dotFade = CurvedAnimation(parent: _dotController, curve: Curves.easeOut);
   }
 
   @override
@@ -708,10 +642,7 @@ class _NotifTileState extends State<_NotifTile>
         splashColor: colors.primary.withValues(alpha: 0.12),
         highlightColor: colors.primary.withValues(alpha: 0.08),
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 12,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -734,9 +665,7 @@ class _NotifTileState extends State<_NotifTile>
                         children: [
                           TextSpan(
                             text: item.actorName,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                            ),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           TextSpan(text: ' ${item.message}'),
                         ],
@@ -791,10 +720,7 @@ class _NotifTileState extends State<_NotifTile>
                 child: Container(
                   width: 8,
                   height: 8,
-                  margin: const EdgeInsets.only(
-                    top: 4,
-                    left: 8,
-                  ),
+                  margin: const EdgeInsets.only(top: 4, left: 8),
                   decoration: BoxDecoration(
                     color: colors.primary,
                     shape: BoxShape.circle,
@@ -840,22 +766,12 @@ class _NotifAvatar extends StatelessWidget {
     return Container(
       width: 44,
       height: 44,
-      decoration: BoxDecoration(
-        color: cfg.bg,
-        shape: BoxShape.circle,
-      ),
-      child: Icon(
-        cfg.icon,
-        color: cfg.fg,
-        size: 22,
-      ),
+      decoration: BoxDecoration(color: cfg.bg, shape: BoxShape.circle),
+      child: Icon(cfg.icon, color: cfg.fg, size: 22),
     );
   }
 
-  _AvatarConfig _config(
-    NotifType type,
-    BuildContext context,
-  ) {
+  _AvatarConfig _config(NotifType type, BuildContext context) {
     final colors = Theme.of(context).colorScheme;
 
     switch (type) {
@@ -912,11 +828,7 @@ class _NotifAvatar extends StatelessWidget {
 }
 
 class _AvatarConfig {
-  const _AvatarConfig({
-    required this.icon,
-    required this.bg,
-    required this.fg,
-  });
+  const _AvatarConfig({required this.icon, required this.bg, required this.fg});
 
   final IconData icon;
   final Color bg;
@@ -947,10 +859,7 @@ class _TabChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 8,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? colors.primary : colors.surface,
           borderRadius: BorderRadius.circular(20),
@@ -1040,10 +949,7 @@ class _AllReadFooter extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 24,
-        vertical: 24,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       child: Column(
         children: [
           Icon(
@@ -1055,10 +961,7 @@ class _AllReadFooter extends StatelessWidget {
           Text(
             'Kamu sudah membaca semua notifikasi.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              color: colors.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
           ),
         ],
       ),
@@ -1071,9 +974,7 @@ class _AllReadFooter extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _LoadMoreButton extends StatelessWidget {
-  const _LoadMoreButton({
-    required this.onPressed,
-  });
+  const _LoadMoreButton({required this.onPressed});
 
   final VoidCallback onPressed;
 
@@ -1082,10 +983,7 @@ class _LoadMoreButton extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 16,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       child: Center(
         child: TextButton(
           onPressed: onPressed,
@@ -1107,10 +1005,7 @@ class _LoadMoreButton extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _ErrorNotif extends StatelessWidget {
-  const _ErrorNotif({
-    required this.message,
-    required this.onRetry,
-  });
+  const _ErrorNotif({required this.message, required this.onRetry});
 
   final String message;
   final VoidCallback onRetry;
@@ -1125,11 +1020,7 @@ class _ErrorNotif extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.error_outline_rounded,
-              size: 44,
-              color: colors.error,
-            ),
+            Icon(Icons.error_outline_rounded, size: 44, color: colors.error),
             const SizedBox(height: 12),
             Text(
               'Terjadi Kesalahan',
@@ -1143,10 +1034,7 @@ class _ErrorNotif extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: colors.onSurfaceVariant,
-              ),
+              style: TextStyle(fontSize: 13, color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(

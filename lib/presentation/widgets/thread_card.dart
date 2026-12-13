@@ -76,7 +76,7 @@ class ThreadCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      // FIX: nama boleh terpotong, badge tetap utuh.
+                      // Nama boleh terpotong tanpa menggeser aksi di sebelah kanan.
                       Flexible(
                         child: Text(
                           thread.displayAuthor,
@@ -89,28 +89,6 @@ class ThreadCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (!anon && thread.authorBadge.isNotEmpty) ...[
-                        const SizedBox(width: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.adaptiveSurfaceVariant,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            thread.authorBadge,
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontSize: AppTypography.micro,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF1F4E8C),
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 3),
@@ -127,54 +105,6 @@ class ThreadCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (floating) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 5),
-                          child: Text(
-                            '•',
-                            style: TextStyle(
-                              fontSize: AppTypography.caption,
-                              color: context.adaptiveTextSecondary,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.adaptivePrimaryContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                thread.community.toLowerCase() == 'umum'
-                                    ? Icons.public_rounded
-                                    : Icons.groups_rounded,
-                                size: 11,
-                                color: context.adaptivePrimary,
-                              ),
-                              const SizedBox(width: 4),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 115),
-                                child: Text(
-                                  thread.community,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    color: context.adaptivePrimary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ],
@@ -300,24 +230,6 @@ class ThreadCard extends StatelessWidget {
             color: context.adaptiveTextPrimary,
           ),
         ),
-        if (!floating) ...[
-          const SizedBox(height: 5),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: context.adaptiveAvatarBg,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              thread.community,
-              style: TextStyle(
-                color: context.adaptivePrimary,
-                fontSize: AppTypography.micro,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
         const SizedBox(height: 4),
         // Isi Postingan
         if (isDetail)
