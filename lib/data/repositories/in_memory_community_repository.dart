@@ -122,20 +122,42 @@ class InMemoryCommunityRepository implements CommunityRepository {
     return List.unmodifiable(_moderators[communityId] ?? const []);
   }
 
+  final List<UserSuggestion> _users = const [
+    UserSuggestion(id: 'u1', fullName: 'Dea Putri'),
+    UserSuggestion(id: 'u2', fullName: 'Deni Saputra'),
+    UserSuggestion(id: 'u3', fullName: 'Dimas Aditya'),
+    UserSuggestion(id: 'u4', fullName: 'Fathur Rahman'),
+    UserSuggestion(id: 'u5', fullName: 'Annisa Putri'),
+  ];
+
   @override
-  Future<Moderator> appointModerator(
-    String communityId,
-    String identifier,
-  ) async {
+  Future<List<UserSuggestion>> searchUsers(String query) async {
     await _delay();
+    final q = query.trim().toLowerCase();
+    final result = _users
+        .where((u) => u.fullName.toLowerCase().contains(q))
+        .toList();
+    // Nama yang diawali kata kunci tampil lebih dulu.
+    result.sort((a, b) {
+      final ap = a.fullName.toLowerCase().startsWith(q) ? 0 : 1;
+      final bp = b.fullName.toLowerCase().startsWith(q) ? 0 : 1;
+      return ap != bp ? ap - bp : a.fullName.compareTo(b.fullName);
+    });
+    return result.take(10).toList();
+  }
+
+  @override
+  Future<Moderator> appointModerator(String communityId, String userId) async {
+    await _delay();
+    final matches = _users.where((u) => u.id == userId);
+    if (matches.isEmpty)
+      throw const RepositoryException('Pengguna tidak ditemukan');
+    final user = matches.first;
     final list = _moderators.putIfAbsent(communityId, () => []);
-    final exists = list.any(
-      (m) => m.name.toLowerCase() == identifier.toLowerCase(),
-    );
-    if (exists) {
+    if (list.any((m) => m.name.toLowerCase() == user.fullName.toLowerCase())) {
       throw const RepositoryException('Pengguna ini sudah menjadi moderator');
     }
-    final m = Moderator(id: 'm${++_modSeq}', name: identifier);
+    final m = Moderator(id: 'm${++_modSeq}', name: user.fullName);
     list.add(m);
     return m;
   }
