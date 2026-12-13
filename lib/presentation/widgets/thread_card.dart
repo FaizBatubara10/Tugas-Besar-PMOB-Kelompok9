@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/models/report_target.dart';
 import 'package:unand_space/models/thread_post.dart';
@@ -128,7 +128,7 @@ class ThreadCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              '${thread.timeLabel}${thread.isEdited ? ' · diedit' : ''}',
+                              '${thread.timeLabel}${thread.isEdited ? ' Â· diedit' : ''}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -142,7 +142,7 @@ class ThreadCard extends StatelessWidget {
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 5),
                               child: Text(
-                                '•',
+                                'â€¢',
                                 style: TextStyle(
                                   fontSize: AppTypography.caption,
                                   color: context.adaptiveTextSecondary,
@@ -316,24 +316,6 @@ class ThreadCard extends StatelessWidget {
             color: context.adaptiveTextPrimary,
           ),
         ),
-        if (!floating) ...[
-          const SizedBox(height: 5),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: context.adaptiveAvatarBg,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              thread.community,
-              style: TextStyle(
-                color: context.adaptivePrimary,
-                fontSize: AppTypography.micro,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
         const SizedBox(height: 4),
         // Isi Postingan
         if (isDetail)
@@ -379,7 +361,7 @@ class ThreadCard extends StatelessWidget {
           const SizedBox(height: 10),
           _infoTile(
             Icons.description_outlined,
-            '${thread.document!.name} • ${thread.document!.sizeLabel}',
+            '${thread.document!.name} â€¢ ${thread.document!.sizeLabel}',
           ),
         ],
         const SizedBox(height: 12),
