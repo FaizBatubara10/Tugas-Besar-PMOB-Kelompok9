@@ -202,3 +202,18 @@ CREATE TABLE notifications (
   INDEX idx_notif_user (user_id, is_read, created_at DESC)
 ) ENGINE=InnoDB;
 
+-- ─── USER FCM DEVICES ───────────────────────────────────────────────
+CREATE TABLE user_fcm_devices (
+  id              CHAR(36)     NOT NULL PRIMARY KEY,
+  user_id         CHAR(36)     NOT NULL,
+  installation_id VARCHAR(255) NOT NULL UNIQUE,
+  platform        VARCHAR(20)  NOT NULL DEFAULT 'android',
+  created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_fcm_user (user_id)
+) ENGINE=InnoDB
+  DEFAULT CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/data/repositories/thread_repository.dart';
 import 'package:unand_space/models/community.dart';
@@ -14,6 +16,7 @@ import 'package:unand_space/presentation/viewmodels/notification_view_model.dart
 import 'package:unand_space/core/theme/app_theme.dart';
 import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/presentation/widgets/app_bottom_nav.dart';
+import 'package:unand_space/notification_service.dart';
 
 import 'main_shell.dart';
 
@@ -242,86 +245,90 @@ class _NotificationBodyState extends State<_NotificationBody>
       body: ResponsiveCenter(
         maxWidth: AppBreakpoints.feedMaxWidth,
         child: Column(
-        children: [
-          Container(
-            color: theme.scaffoldBackgroundColor,
-            padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  _TabChip(
-                    label: 'Semua',
-                    selected: _activeTab == 0,
-                    onTap: () {
-                      _tabController.animateTo(0);
-                      setState(() => _activeTab = 0);
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  _TabChip(
-                    label: 'Balasan & Disebut',
-                    selected: _activeTab == 1,
-                    onTap: () {
-                      _tabController.animateTo(1);
-                      setState(() => _activeTab = 1);
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  _TabChip(
-                    label: 'Aktivitas Komunitas',
-                    selected: _activeTab == 2,
-                    onTap: () {
-                      _tabController.animateTo(2);
-                      setState(() => _activeTab = 2);
-                    },
-                  ),
-                ],
+          children: [
+            Container(
+              color: theme.scaffoldBackgroundColor,
+              padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    _TabChip(
+                      label: 'Semua',
+                      selected: _activeTab == 0,
+                      onTap: () {
+                        _tabController.animateTo(0);
+                        setState(() => _activeTab = 0);
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    _TabChip(
+                      label: 'Balasan & Disebut',
+                      selected: _activeTab == 1,
+                      onTap: () {
+                        _tabController.animateTo(1);
+                        setState(() => _activeTab = 1);
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                    _TabChip(
+                      label: 'Aktivitas Komunitas',
+                      selected: _activeTab == 2,
+                      onTap: () {
+                        _tabController.animateTo(2);
+                        setState(() => _activeTab = 2);
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          Divider(height: 1, color: theme.dividerColor),
-          Expanded(
-            child: vm.isLoading && vm.items.isEmpty
-                ? const Center(child: CircularProgressIndicator())
-                : vm.errorMessage != null && vm.items.isEmpty
-                ? _ErrorNotif(message: vm.errorMessage!, onRetry: vm.refresh)
-                : TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _NotifList(
-                        todayItems: vm.todayItems,
-                        previousItems: vm.previousItems,
-                        allRead: vm.allRead,
-                        onRefresh: vm.refresh,
-                        hasMore: vm.hasMore,
-                        onLoadMore: vm.loadMore,
-                        onTap: (id) => _handleNotifTap(context, vm, id),
-                      ),
-                      _NotifList(
-                        todayItems: _only(vm.todayItems, _repliesTypes),
-                        previousItems: _only(vm.previousItems, _repliesTypes),
-                        allRead: vm.allRead,
-                        onRefresh: vm.refresh,
-                        hasMore: vm.hasMore,
-                        onLoadMore: vm.loadMore,
-                        onTap: (id) => _handleNotifTap(context, vm, id),
-                      ),
-                      _NotifList(
-                        todayItems: _only(vm.todayItems, _activityTypes),
-                        previousItems: _only(vm.previousItems, _activityTypes),
-                        allRead: vm.allRead,
-                        onRefresh: vm.refresh,
-                        hasMore: vm.hasMore,
-                        onLoadMore: vm.loadMore,
-                        onTap: (id) => _handleNotifTap(context, vm, id),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
-      ),
+            const _FcmRegistrationCard(),
+            Divider(height: 1, color: theme.dividerColor),
+            Expanded(
+              child: vm.isLoading && vm.items.isEmpty
+                  ? const Center(child: CircularProgressIndicator())
+                  : vm.errorMessage != null && vm.items.isEmpty
+                  ? _ErrorNotif(message: vm.errorMessage!, onRetry: vm.refresh)
+                  : TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _NotifList(
+                          todayItems: vm.todayItems,
+                          previousItems: vm.previousItems,
+                          allRead: vm.allRead,
+                          onRefresh: vm.refresh,
+                          hasMore: vm.hasMore,
+                          onLoadMore: vm.loadMore,
+                          onTap: (id) => _handleNotifTap(context, vm, id),
+                        ),
+                        _NotifList(
+                          todayItems: _only(vm.todayItems, _repliesTypes),
+                          previousItems: _only(vm.previousItems, _repliesTypes),
+                          allRead: vm.allRead,
+                          onRefresh: vm.refresh,
+                          hasMore: vm.hasMore,
+                          onLoadMore: vm.loadMore,
+                          onTap: (id) => _handleNotifTap(context, vm, id),
+                        ),
+                        _NotifList(
+                          todayItems: _only(vm.todayItems, _activityTypes),
+                          previousItems: _only(
+                            vm.previousItems,
+                            _activityTypes,
+                          ),
+                          allRead: vm.allRead,
+                          onRefresh: vm.refresh,
+                          hasMore: vm.hasMore,
+                          onLoadMore: vm.loadMore,
+                          onTap: (id) => _handleNotifTap(context, vm, id),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: widget.showBottomNav
           ? AppBottomNav(
@@ -1060,4 +1067,59 @@ Color _tint(BuildContext context, Color base, {bool bg = false}) {
   return bg
       ? base.withValues(alpha: 0.22)
       : Color.lerp(base, Colors.white, 0.45)!;
+}
+
+class _FcmRegistrationCard extends StatelessWidget {
+  const _FcmRegistrationCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      color: theme.colorScheme.surfaceContainerLow,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Status perangkat FCM', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 4),
+          ValueListenableBuilder<AuthorizationStatus?>(
+            valueListenable: NotificationService.authorizationStatus,
+            builder: (_, status, _) {
+              return Text('Izin notifikasi: ${status ?? "belum diketahui"}');
+            },
+          ),
+          const SizedBox(height: 8),
+          ValueListenableBuilder<String?>(
+            valueListenable: NotificationService.installationId,
+            builder: (context, id, _) {
+              if (id == null) {
+                return const Text('Mendaftarkan perangkat ke FCM...');
+              }
+              return Row(
+                children: [
+                  Expanded(child: SelectableText(id)),
+                  IconButton(
+                    tooltip: 'Salin Installation ID',
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: id));
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Installation ID berhasil disalin'),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.copy),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 }
