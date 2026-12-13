@@ -32,6 +32,10 @@ class ThreadCard extends StatelessWidget {
   /// Tampilan kartu mengambang (dipakai di beranda).
   final bool floating;
 
+  /// true -> tampilkan label asal utas ("Umum" atau nama komunitas) di atas
+  /// judul. Tidak ditampilkan di halaman detail.
+  final bool showCommunityLabel;
+
   const ThreadCard({
     super.key,
     required this.thread,
@@ -46,6 +50,7 @@ class ThreadCard extends StatelessWidget {
     this.showFollowButton = true,
     this.openAuthorOnTap = true,
     this.floating = false,
+    this.showCommunityLabel = false,
   });
 
   @override
@@ -243,6 +248,13 @@ class ThreadCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ],
+        if (showCommunityLabel && !isDetail) ...[
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _communityLabel(context),
           ),
         ],
         const SizedBox(height: 10),
@@ -542,6 +554,43 @@ class ThreadCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Label asal utas: ikon globe untuk "Umum", ikon grup untuk komunitas.
+  Widget _communityLabel(BuildContext context) {
+    final isGeneral = thread.community.trim().toLowerCase() == 'umum' ||
+        thread.community.trim().isEmpty;
+    final name = isGeneral ? 'Umum' : thread.community;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: context.adaptivePrimaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isGeneral ? Icons.public_rounded : Icons.groups_rounded,
+            size: 11,
+            color: context.adaptivePrimary,
+          ),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: context.adaptivePrimary,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

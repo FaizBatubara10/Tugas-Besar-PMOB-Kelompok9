@@ -222,6 +222,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 onToggleFollow: () {},
                 showFollowButton: false,
                 openAuthorOnTap: false,
+                showCommunityLabel: true,
                 onOpenDetails: () => _openThread(thread),
               ),
           if (_hasMore)
