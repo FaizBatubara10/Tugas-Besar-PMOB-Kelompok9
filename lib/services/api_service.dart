@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 import 'package:flutter/foundation.dart'
     show kIsWeb, debugPrint, defaultTargetPlatform, TargetPlatform;
 import 'package:http/http.dart' as http;
@@ -27,6 +27,7 @@ class ApiConfig {
   /// Tetap menyertakan kandidat cadangan meskipun `--dart-define=API_BASE_URL`
   /// digunakan, sehingga bila `adb reverse` terputus otomatis beralih ke IP Wi-Fi.
   static List<String> get candidateBaseUrls {
+    if (_override.isNotEmpty) return [_override];
     if (kIsWeb) {
       return [
         if (_override.isNotEmpty) _override,
@@ -105,7 +106,7 @@ class ApiService {
       'GET',
       endpoint,
       queryParams: queryParams,
-      timeout: const Duration(seconds: 5),
+      timeout: const Duration(seconds: 20),
     );
   }
 
@@ -114,7 +115,7 @@ class ApiService {
       'POST',
       endpoint,
       body: body,
-      timeout: const Duration(seconds: 8),
+      timeout: const Duration(seconds: 20),
     );
   }
 
@@ -123,12 +124,12 @@ class ApiService {
       'PUT',
       endpoint,
       body: body,
-      timeout: const Duration(seconds: 8),
+      timeout: const Duration(seconds: 20),
     );
   }
 
   Future<dynamic> delete(String endpoint) {
-    return _request('DELETE', endpoint, timeout: const Duration(seconds: 5));
+    return _request('DELETE', endpoint, timeout: const Duration(seconds: 20));
   }
 
   Future<dynamic> _request(
@@ -146,9 +147,7 @@ class ApiService {
       final uri = Uri.parse('$candidateBase$endpoint')
           .replace(queryParameters: queryParams);
       final sw = Stopwatch()..start();
-      final perAttemptTimeout = candidates.length > 1
-          ? const Duration(milliseconds: 2500)
-          : timeout;
+      final perAttemptTimeout = timeout;
 
       try {
         http.Response response;
