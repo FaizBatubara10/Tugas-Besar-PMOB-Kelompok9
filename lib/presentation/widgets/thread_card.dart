@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/models/report_target.dart';
 import 'package:unand_space/models/thread_post.dart';
@@ -67,7 +67,8 @@ class ThreadCard extends StatelessWidget {
                     ),
             ),
             const SizedBox(width: 10),
-            // Expanded supaya kolom ini hanya memakai sisa lebar.
+            // FIX: Expanded supaya kolom ini hanya memakai sisa lebar
+            // (menggantikan Spacer yang sebelumnya menyebabkan overflow).
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,7 +76,7 @@ class ThreadCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      // Nama boleh terpotong, badge tetap utuh.
+                      // Nama boleh terpotong tanpa menggeser aksi di sebelah kanan.
                       Flexible(
                         child: Text(
                           thread.displayAuthor,
@@ -88,109 +89,22 @@ class ThreadCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (!anon && thread.authorBadge.isNotEmpty) ...[
-                        const SizedBox(width: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.isDarkMode
-                                ? AppColors.darkStatusProcessBg
-                                : context.adaptiveSurfaceVariant,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            thread.authorBadge,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: AppTypography.micro,
-                              fontWeight: FontWeight.w600,
-                              color: context.isDarkMode
-                                  ? AppColors.darkStatusProcessFg
-                                  : const Color(0xFF1F4E8C),
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 3),
-                  // FIX overflow: Wrap menggantikan Row. Kalau chip komunitas
-                  // tidak muat di sebelah waktu, ia turun ke baris berikutnya.
-                  Wrap(
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  Row(
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              '${thread.timeLabel}${thread.isEdited ? ' Â· diedit' : ''}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: AppTypography.caption,
-                                color: context.adaptiveTextSecondary,
-                              ),
-                            ),
-                          ),
-                          if (floating)
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 5),
-                              child: Text(
-                                'â€¢',
-                                style: TextStyle(
-                                  fontSize: AppTypography.caption,
-                                  color: context.adaptiveTextSecondary,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      if (floating)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.adaptivePrimaryContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                thread.community.toLowerCase() == 'umum'
-                                    ? Icons.public_rounded
-                                    : Icons.groups_rounded,
-                                size: 11,
-                                color: context.adaptivePrimary,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: ConstrainedBox(
-                                  constraints:
-                                      const BoxConstraints(maxWidth: 115),
-                                  child: Text(
-                                    thread.community,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      color: context.adaptivePrimary,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                      Flexible(
+                        child: Text(
+                          '${thread.timeLabel}${thread.isEdited ? ' · diedit' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppTypography.caption,
+                            color: context.adaptiveTextSecondary,
                           ),
                         ),
+                      ),
                     ],
                   ),
                 ],
@@ -361,7 +275,7 @@ class ThreadCard extends StatelessWidget {
           const SizedBox(height: 10),
           _infoTile(
             Icons.description_outlined,
-            '${thread.document!.name} â€¢ ${thread.document!.sizeLabel}',
+            '${thread.document!.name} • ${thread.document!.sizeLabel}',
           ),
         ],
         const SizedBox(height: 12),
