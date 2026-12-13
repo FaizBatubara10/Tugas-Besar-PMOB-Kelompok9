@@ -67,8 +67,7 @@ class ThreadCard extends StatelessWidget {
                     ),
             ),
             const SizedBox(width: 10),
-            // FIX: Expanded supaya kolom ini hanya memakai sisa lebar
-            // (menggantikan Spacer yang sebelumnya menyebabkan overflow).
+            // Expanded supaya kolom ini hanya memakai sisa lebar.
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,7 +75,7 @@ class ThreadCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      // FIX: nama boleh terpotong, badge tetap utuh.
+                      // Nama boleh terpotong, badge tetap utuh.
                       Flexible(
                         child: Text(
                           thread.displayAuthor,
@@ -97,16 +96,20 @@ class ThreadCard extends StatelessWidget {
                             vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
-                            color: context.adaptiveSurfaceVariant,
+                            color: context.isDarkMode
+                                ? AppColors.darkStatusProcessBg
+                                : context.adaptiveSurfaceVariant,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             thread.authorBadge,
                             maxLines: 1,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: AppTypography.micro,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF1F4E8C),
+                              color: context.isDarkMode
+                                  ? AppColors.darkStatusProcessFg
+                                  : const Color(0xFF1F4E8C),
                             ),
                           ),
                         ),
@@ -114,30 +117,41 @@ class ThreadCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 3),
-                  Row(
+                  // FIX overflow: Wrap menggantikan Row. Kalau chip komunitas
+                  // tidak muat di sebelah waktu, ia turun ke baris berikutnya.
+                  Wrap(
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Flexible(
-                        child: Text(
-                          '${thread.timeLabel}${thread.isEdited ? ' · diedit' : ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: AppTypography.caption,
-                            color: context.adaptiveTextSecondary,
-                          ),
-                        ),
-                      ),
-                      if (floating) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 5),
-                          child: Text(
-                            '•',
-                            style: TextStyle(
-                              fontSize: AppTypography.caption,
-                              color: context.adaptiveTextSecondary,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${thread.timeLabel}${thread.isEdited ? ' · diedit' : ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: AppTypography.caption,
+                                color: context.adaptiveTextSecondary,
+                              ),
                             ),
                           ),
-                        ),
+                          if (floating)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 5),
+                              child: Text(
+                                '•',
+                                style: TextStyle(
+                                  fontSize: AppTypography.caption,
+                                  color: context.adaptiveTextSecondary,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (floating)
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 7,
@@ -158,23 +172,25 @@ class ThreadCard extends StatelessWidget {
                                 color: context.adaptivePrimary,
                               ),
                               const SizedBox(width: 4),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 115),
-                                child: Text(
-                                  thread.community,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    color: context.adaptivePrimary,
-                                    fontWeight: FontWeight.w700,
+                              Flexible(
+                                child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 115),
+                                  child: Text(
+                                    thread.community,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: context.adaptivePrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ],
                     ],
                   ),
                 ],

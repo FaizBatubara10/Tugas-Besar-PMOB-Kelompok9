@@ -14,6 +14,7 @@ import 'package:unand_space/models/report.dart';
 import 'package:unand_space/models/report_target.dart';
 // Tema aplikasi
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 // Daftar utas & komentar yang disembunyikan pengguna
 import 'package:unand_space/presentation/viewmodels/hidden_content_view_model.dart';
 // Timeline status dan chip status laporan
@@ -197,7 +198,8 @@ class _ReportSuccessScreenState extends State<ReportSuccessScreen>
           title: const Text('Laporan terkirim'),
         ),
         body: SafeArea(
-          child: Column(
+          child: ResponsiveCenter(
+            child: Column(
             children: <Widget>[
               Expanded(
                 child: ListView(
@@ -352,6 +354,7 @@ class _ReportSuccessScreenState extends State<ReportSuccessScreen>
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),

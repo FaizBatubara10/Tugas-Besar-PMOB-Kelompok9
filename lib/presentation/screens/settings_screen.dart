@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import 'package:unand_space/models/user_profile.dart';
 import 'package:unand_space/config/routing/app_routes.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/core/utils/image_source.dart';
+import 'package:unand_space/core/utils/validators.dart';
 import 'package:unand_space/presentation/viewmodels/profile_view_model.dart';
 import 'package:unand_space/presentation/viewmodels/theme_view_model.dart';
 import 'package:unand_space/presentation/widgets/settings_widgets.dart';
@@ -65,12 +67,14 @@ class SettingsScreen extends StatelessWidget {
       appBar: const SettingsAppBar(title: 'Pengaturan'),
       body: SafeArea(
         top: false,
-        child: ListView(
+        child: ResponsiveCenter(
+          child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
             _AccountHeader(
               fullName: account.fullName,
               username: account.username,
+              email: Validators.normalizeEmail(UserProfile.current.email),
               avatarAsset: account.avatarAsset,
             ),
             const SizedBox(height: 16),
@@ -114,6 +118,7 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ],
+        ),
         ),
       ),
     );
@@ -173,11 +178,13 @@ class _AccountHeader extends StatelessWidget {
   const _AccountHeader({
     required this.fullName,
     required this.username,
+    this.email = '',
     this.avatarAsset,
   });
 
   final String fullName;
   final String username;
+  final String email;
   final String? avatarAsset;
 
   @override
@@ -230,6 +237,17 @@ class _AccountHeader extends StatelessWidget {
                     style: TextStyle(
                       color: context.adaptiveTextSecondary,
                       fontSize: 12,
+                    ),
+                  ),
+                if (email.isNotEmpty)
+                  Text(
+                    email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: context.adaptivePrimary,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
               ],

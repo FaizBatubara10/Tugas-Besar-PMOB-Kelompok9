@@ -8,6 +8,9 @@ import 'package:unand_space/config/routing/app_routes.dart';
 import 'package:unand_space/services/api_service.dart';
 import 'package:unand_space/presentation/viewmodels/notification_view_model.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
+import 'package:unand_space/core/utils/validators.dart';
+import 'package:unand_space/core/utils/deep_link_handler.dart';
 
 class UnandspaceCampusAuthentication extends StatefulWidget {
   const UnandspaceCampusAuthentication({super.key});
@@ -48,13 +51,23 @@ class _UnandspaceCampusAuthenticationState
   /// supaya semua request berikutnya membawa header Authorization.
   Future<void> _login() async {
     if (_loading) return;
-    final email = _email.text.trim().toLowerCase();
+    // Email dinormalkan (trim + huruf kecil) sama seperti di backend.
+    final email = Validators.normalizeEmail(_email.text);
     final password = _password.text;
     if (email.isEmpty || password.isEmpty) {
       _showError('Email dan password wajib diisi.');
       return;
     }
-    debugPrint('Login: email="$email" panjang sandi=${password.length}');
+    // Backend juga menerima username / nama depan email tanpa "@".
+    // Jika memakai "@", formatnya harus email kampus yang valid.
+    if (email.contains('@')) {
+      final emailError = Validators.email(email);
+      if (emailError != null) {
+        _showError(emailError);
+        return;
+      }
+    }
+    debugPrint('Login: panjang sandi=${password.length}');
     setState(() => _loading = true);
     try {
       final res = await ApiService.instance.post(
@@ -70,10 +83,11 @@ class _UnandspaceCampusAuthenticationState
       try {
         context.read<NotificationViewModel>().refresh();
       } catch (_) {}
-      Navigator.of(context).pushNamedAndRemoveUntil<void>(
+           Navigator.of(context).pushNamedAndRemoveUntil<void>(
         AppRoutes.home,
         (_) => false,
       );
+      DeepLinkHandler.openPending();
     } catch (e) {
       if (!mounted) return;
       _showError(e.toString());
@@ -104,9 +118,7 @@ class _UnandspaceCampusAuthenticationState
     final isDark = context.isDarkMode;
 
     return Scaffold(
-      backgroundColor: isDark
-          ? AppColors.darkBackground
-          : const Color(0xFFF7F9FB),
+      backgroundColor: context.adaptiveBackground,
       body: SafeArea(
         child: Stack(
           children: [
@@ -132,9 +144,12 @@ class _UnandspaceCampusAuthenticationState
                         : const Color(0x3F85F8C4)),
               ),
             ),
-            SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
                 children: [
                   const SizedBox(height: 40),
                   ClipOval(
@@ -254,6 +269,8 @@ class _UnandspaceCampusAuthenticationState
                   const SizedBox(height: 24),
                   Text('© 2026 Universitas Andalas', style: text.bodySmall),
                 ],
+              ),
+            ),
               ),
             ),
           ],

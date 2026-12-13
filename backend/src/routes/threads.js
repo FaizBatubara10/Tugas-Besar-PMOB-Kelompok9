@@ -19,7 +19,10 @@ router.get('/', optionalAuth, async (req, res, next) => {
     const conditions = ['t.is_deleted = 0', '(c.id IS NULL OR c.is_deleted = 0)'];
     const params = [];
 
-    if (community_id) {
+    // community_id=umum -> hanya utas umum (tanpa komunitas)
+    if (community_id === 'umum') {
+      conditions.push('t.community_id IS NULL');
+    } else if (community_id) {
       conditions.push('t.community_id = ?');
       params.push(community_id);
     }

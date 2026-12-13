@@ -92,8 +92,8 @@ class ThreadComposerToolbar extends StatelessWidget {
                       vertical: 8,
                     ),
                     minimumSize: const Size(0, 36),
-                    disabledBackgroundColor: const Color(0xFFE2E8F0),
-                    disabledForegroundColor: const Color(0xFF94A3B8),
+                    disabledBackgroundColor: context.adaptiveDisabledSurface,
+                    disabledForegroundColor: context.adaptiveDisabledText,
                   ),
                   child: isSubmitting
                       ? SizedBox(
@@ -101,7 +101,7 @@ class ThreadComposerToolbar extends StatelessWidget {
                           width: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: context.adaptivePrimary,
+                            color: context.adaptiveOnPrimary,
                           ),
                         )
                       : Text(

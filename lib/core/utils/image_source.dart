@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:unand_space/services/api_service.dart';
 
 ImageProvider? imageProviderFor(String? src) {
   if (src == null || src.trim().isEmpty) return null;
@@ -19,7 +20,8 @@ ImageProvider? imageProviderFor(String? src) {
     }
   }
   if (trimmed.startsWith('/uploads/')) {
-    return NetworkImage('http://127.0.0.1:3000$trimmed');
+    // Mengikuti server yang sedang dipakai (USB, Wi-Fi, atau web).
+    return NetworkImage('${ApiConfig.serverOrigin}$trimmed');
   }
   if (kIsWeb || trimmed.startsWith('http')) return NetworkImage(trimmed);
   return FileImage(File(trimmed));

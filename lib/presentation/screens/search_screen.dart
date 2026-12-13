@@ -5,6 +5,7 @@ import 'package:unand_space/data/repositories/thread_repository.dart';
 import 'package:unand_space/models/thread_post.dart';
 import 'package:unand_space/models/user_profile.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/presentation/viewmodels/hidden_content_view_model.dart';
 import 'package:unand_space/presentation/widgets/app_snackbar.dart';
 import 'package:unand_space/presentation/widgets/state_views.dart';
@@ -197,21 +198,24 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
       body: SafeArea(
         top: false,
-        child: Column(
-          children: [
-            _buildSearchField(),
-            Expanded(
-              child: query.isEmpty
-                  ? _buildIntroduction()
-                  : results.isEmpty
-                      ? EmptyView(
-                          icon: Icons.search_off,
-                          message:
-                              'Tidak ada utas yang cocok dengan "$query".',
-                        )
-                      : _buildResults(results),
-            ),
-          ],
+        child: ResponsiveCenter(
+          maxWidth: AppBreakpoints.feedMaxWidth,
+          child: Column(
+            children: [
+              _buildSearchField(),
+              Expanded(
+                child: query.isEmpty
+                    ? _buildIntroduction()
+                    : results.isEmpty
+                        ? EmptyView(
+                            icon: Icons.search_off,
+                            message:
+                                'Tidak ada utas yang cocok dengan "$query".',
+                          )
+                        : _buildResults(results),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:unand_space/core/utils/validators.dart';
 import 'package:unand_space/models/account_profile.dart';
 import 'package:unand_space/models/user_profile.dart';
 import 'package:unand_space/services/api_service.dart';
@@ -33,6 +34,17 @@ class ProfileViewModel extends ChangeNotifier {
       final m = Map<String, dynamic>.from(res);
       final rawAvatar = m['avatar_url']?.toString().trim();
       final hasServerAvatar = rawAvatar != null && rawAvatar.isNotEmpty;
+      final rawEmail = Validators.normalizeEmail(m['email']?.toString());
+      if (rawEmail.isNotEmpty) {
+        final cur = UserProfile.current;
+        UserProfile.current = UserProfile(
+          id: cur.id,
+          name: m['full_name']?.toString() ?? cur.name,
+          email: rawEmail,
+          faculty: cur.faculty,
+          batch: cur.batch,
+        );
+      }
       _profile = _profile.copyWith(
         fullName: m['full_name']?.toString(),
         username: m['username']?.toString() ?? '',
@@ -103,6 +115,7 @@ class ProfileViewModel extends ChangeNotifier {
     UserProfile.current = UserProfile(
       id: cur.id,
       name: saved.fullName,
+      email: cur.email,
       faculty: cur.faculty,
       batch: cur.batch,
     );

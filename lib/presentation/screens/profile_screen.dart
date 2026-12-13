@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -11,6 +11,7 @@ import 'package:unand_space/models/thread_post.dart';
 import 'package:unand_space/models/user_profile.dart';
 import 'package:unand_space/config/routing/app_routes.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/core/utils/image_source.dart';
 import 'package:unand_space/core/utils/photo_compressor.dart';
 import 'package:unand_space/core/utils/share_link.dart';
@@ -302,30 +303,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            _buildHeaderBannerAndAvatar(account),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildIdentityDetails(account),
-                  _buildBioAndLink(account),
-                  const SizedBox(height: 16),
-                  _buildStats(myThreads),
-                  const SizedBox(height: 18),
-                  _buildTabs(myThreads.length, likedThreads.length),
-                  const SizedBox(height: 14),
-                  if (displayedThreads.isEmpty)
-                    _buildEmptyState()
-                  else
-                    ...displayedThreads.map(_buildThread),
-                ],
+        child: ResponsiveCenter(
+          maxWidth: AppBreakpoints.feedMaxWidth,
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              _buildHeaderBannerAndAvatar(account),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildIdentityDetails(account),
+                    _buildBioAndLink(account),
+                    const SizedBox(height: 16),
+                    _buildStats(myThreads),
+                    const SizedBox(height: 18),
+                    _buildTabs(myThreads.length, likedThreads.length),
+                    const SizedBox(height: 14),
+                    if (displayedThreads.isEmpty)
+                      _buildEmptyState()
+                    else
+                      ...displayedThreads.map(_buildThread),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: widget.showBottomNav
@@ -465,10 +469,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             width: 2.5,
                           ),
                         ),
-                        child: const Icon(
-                          Icons.camera_alt_rounded,
-                          size: 13,
-                          color: Colors.white,
+                        child: Icon(Icons.camera_alt_rounded, size: 13, color: context.adaptiveOnPrimary,
                         ),
                       ),
                     ),

@@ -1,13 +1,17 @@
+import 'package:unand_space/core/utils/validators.dart';
+
 /// Data pengguna yang sedang login (dikirim ke form buat utas).
 class UserProfile {
   final String? id; // id user di database (null untuk pengguna demo)
   final String name;
+  final String email; // email kampus (sudah dinormalkan: trim + huruf kecil)
   final String faculty; // contoh: FTI
   final String batch; // contoh: 24 (angkatan)
 
   const UserProfile({
     this.id,
     required this.name,
+    this.email = '',
     required this.faculty,
     required this.batch,
   });
@@ -21,6 +25,7 @@ class UserProfile {
   factory UserProfile.fromApi(Map<String, dynamic> m) => UserProfile(
         id: m['id']?.toString(),
         name: (m['full_name'] ?? m['username'] ?? 'Mahasiswa').toString(),
+        email: Validators.normalizeEmail(m['email']?.toString()),
         faculty: (m['faculty'] ?? 'Unand').toString(),
         batch: (m['batch'] ?? '').toString(),
       );

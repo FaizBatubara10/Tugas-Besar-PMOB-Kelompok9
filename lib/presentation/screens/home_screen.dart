@@ -13,6 +13,7 @@ import 'thread_detail_screen.dart';
 import 'create_thread_screen.dart';
 import 'main_shell.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/core/utils/image_source.dart';
 import 'package:unand_space/presentation/widgets/app_bottom_nav.dart';
 import 'package:unand_space/presentation/widgets/app_snackbar.dart';
@@ -256,28 +257,31 @@ class _HomeScreenState extends State<HomeScreen> {
             // Area status bar tetap rapi saat header hijau menyusut ke atas
             Container(height: topPad, color: statusBarColor),
             Expanded(
-              child: RefreshIndicator(
-                color: context.adaptivePrimary,
-                onRefresh: () async => _viewModel.refreshThreads(),
-                child: CustomScrollView(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: _buildHeader(fullName),
+              child: ResponsiveCenter(
+                maxWidth: AppBreakpoints.feedMaxWidth,
+                child: RefreshIndicator(
+                  color: context.adaptivePrimary,
+                  onRefresh: () async => _viewModel.refreshThreads(),
+                  child: CustomScrollView(
+                    controller: _scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
                     ),
-                    SliverPersistentHeader(
-                      pinned: true,
-                      delegate: _FilterBarDelegate(
-                        backgroundColor:
-                            dark ? AppColors.darkBackground : AppColors.surfaceAlt,
-                        child: _buildFilterChips(),
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: _buildHeader(fullName),
                       ),
-                    ),
-                    ..._buildContentSlivers(),
-                  ],
+                      SliverPersistentHeader(
+                        pinned: true,
+                        delegate: _FilterBarDelegate(
+                          backgroundColor:
+                              dark ? AppColors.darkBackground : AppColors.surfaceAlt,
+                          child: _buildFilterChips(),
+                        ),
+                      ),
+                      ..._buildContentSlivers(),
+                    ],
+                  ),
                 ),
               ),
             ),

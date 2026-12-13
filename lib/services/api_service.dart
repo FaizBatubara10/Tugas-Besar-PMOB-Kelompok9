@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, debugPrint, defaultTargetPlatform, TargetPlatform;
 import 'package:http/http.dart' as http;
 
 class ApiConfig {
@@ -14,12 +14,15 @@ class ApiConfig {
   ///   HP fisik via WiFi (ganti dengan IPv4 laptop dari `ipconfig`):
   ///     flutter run -d RRGYC094E7K --dart-define=API_BASE_URL=http://192.168.1.10:3000/api/v1
   ///
+  ///   Web (Chrome):
+  ///     flutter run -d chrome
+  ///
   /// Tanpa --dart-define, dipakai nilai default di bawah.
   static const String _override = String.fromEnvironment('API_BASE_URL');
 
   static String? _resolvedUrl;
 
-  /// Daftar kandidat URL backend untuk Android (HP fisik via USB adb reverse,
+  /// Daftar kandidat URL backend (web, HP fisik via USB adb reverse,
   /// HP fisik via Wi-Fi LAN laptop, dan Android Emulator).
   /// Tetap menyertakan kandidat cadangan meskipun `--dart-define=API_BASE_URL`
   /// digunakan, sehingga bila `adb reverse` terputus otomatis beralih ke IP Wi-Fi.
@@ -41,20 +44,23 @@ class ApiConfig {
     if (_resolvedUrl != null) addUnique(_resolvedUrl!);
     if (_override.isNotEmpty) addUnique(_override);
 
-    try {
-      if (Platform.isAndroid) {
-        addUnique('http://127.0.0.1:3000/api/v1');
-        addUnique('http://10.124.229.101:3000/api/v1');
-        addUnique('http://10.0.2.2:3000/api/v1');
-        return ordered;
-      }
-    } catch (_) {}
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      addUnique('http://127.0.0.1:3000/api/v1');
+      addUnique('http://10.124.229.101:3000/api/v1');
+      addUnique('http://10.0.2.2:3000/api/v1');
+      return ordered;
+    }
     addUnique('http://localhost:3000/api/v1');
     addUnique('http://127.0.0.1:3000/api/v1');
     return ordered;
   }
 
   static String get baseUrl => _resolvedUrl ?? candidateBaseUrls.first;
+
+  /// Alamat server tanpa awalan /api/v1, dipakai untuk file statis
+  /// seperti gambar di /uploads/.
+  static String get serverOrigin =>
+      baseUrl.replaceFirst(RegExp(r'/api/v1/?$'), '');
 
   static void markResolved(String url) {
     _resolvedUrl = url;
@@ -196,6 +202,8 @@ class ApiService {
     final str = error.toString().toLowerCase();
     if (str.contains('connection refused') ||
         str.contains('socketexception') ||
+        str.contains('clientexception') ||
+        str.contains('failed to fetch') ||
         str.contains('timeout') ||
         str.contains('timed out')) {
       return 'Tidak dapat terhubung ke server backend (${ApiConfig.baseUrl}). '

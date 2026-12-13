@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart';
 
+import 'package:unand_space/core/utils/validators.dart';
 import 'package:unand_space/services/api_service.dart';
 
 /// Logic form ubah kata sandi (validasi + state tampil/sembunyi).
 /// Sandi diubah lewat backend (PUT /users/me/password).
 class ChangePasswordViewModel extends ChangeNotifier {
-  static const int minLength = 8;
+  static const int minLength = Validators.minPasswordLength;
 
   bool _obscureOld = true;
   bool _obscureNew = true;
@@ -39,15 +40,8 @@ class ChangePasswordViewModel extends ChangeNotifier {
   }
 
   String? validateNew(String? value, String oldPassword) {
-    if (value == null || value.isEmpty) return 'Kata sandi baru wajib diisi';
-    if (value.length < minLength) {
-      return 'Kata sandi baru minimal $minLength karakter';
-    }
-    final hasLetter = RegExp(r'[A-Za-z]').hasMatch(value);
-    final hasDigit = RegExp(r'\d').hasMatch(value);
-    if (!hasLetter || !hasDigit) {
-      return 'Kata sandi harus mengandung huruf dan angka';
-    }
+    final error = Validators.password(value, fieldName: 'Kata sandi baru');
+    if (error != null) return error;
     if (value == oldPassword) {
       return 'Kata sandi baru tidak boleh sama dengan yang lama';
     }

@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
 
+const VERIFY_OPTIONS = { algorithms: ['HS256'] };
+
 /**
  * Required authentication middleware.
  * Extracts and verifies the Bearer token from the Authorization header.
@@ -16,7 +18,7 @@ const authenticate = (req, res, next) => {
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, VERIFY_OPTIONS);
 
     req.user = { id: decoded.id, email: decoded.email };
     next();
@@ -44,7 +46,7 @@ const optionalAuth = (req, _res, next) => {
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.split(' ')[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const decoded = jwt.verify(token, process.env.JWT_SECRET, VERIFY_OPTIONS);
       req.user = { id: decoded.id, email: decoded.email };
     }
   } catch (_err) {

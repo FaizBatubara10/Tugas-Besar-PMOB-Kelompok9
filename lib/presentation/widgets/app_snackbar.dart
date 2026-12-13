@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import 'package:unand_space/core/theme/app_theme.dart';
 
@@ -15,13 +15,12 @@ class AppSnackbar {
         duration: const Duration(seconds: 2),
         content: Row(
           children: [
-            const Icon(Icons.check_circle, color: Colors.white),
+            Icon(Icons.check_circle, color: context.adaptiveOnPrimary),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(color: context.adaptiveOnPrimary,
                   fontWeight: FontWeight.w600,
                 ),
               ),

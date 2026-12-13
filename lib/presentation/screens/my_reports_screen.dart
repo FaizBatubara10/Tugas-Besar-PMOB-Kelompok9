@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/models/report.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/core/theme/report_status_style.dart';
 import 'package:unand_space/core/utils/time_ago.dart';
 import 'package:unand_space/presentation/viewmodels/my_reports_view_model.dart';
@@ -80,12 +81,14 @@ class _MyReportsScreenState extends State<MyReportsScreen> {
           ),
         ],
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          _FilterBar(state: state),
-          Expanded(child: _body(state, shown)),
-        ],
+      body: ResponsiveCenter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _FilterBar(state: state),
+            Expanded(child: _body(state, shown)),
+          ],
+        ),
       ),
     );
   }
