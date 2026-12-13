@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/data/repositories/follow_store.dart';
 import 'package:unand_space/data/repositories/thread_repository.dart';
@@ -371,6 +371,7 @@ class _SearchScreenState extends State<SearchScreen> {
         final isOwnPost = thread.authorName == widget.currentUser.name;
 
         return ThreadCard(
+              showCommunityLabel: true,
           thread: thread,
           isOwnPost: isOwnPost,
           isFollowed: FollowStore.instance.isFollowing(thread.authorId),

@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
+﻿import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:unand_space/data/repositories/thread_repository.dart';
 import 'package:unand_space/models/thread_post.dart';
@@ -629,6 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
             final t = threads[index];
             final isOwnPost = t.authorName == widget.currentUser.name;
             return ThreadCard(
+              showCommunityLabel: true,
               thread: t,
               floating: false,
               isOwnPost: isOwnPost,

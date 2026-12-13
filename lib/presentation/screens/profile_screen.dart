@@ -956,6 +956,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       isFollowed: false,
       onToggleFollow: () {},
       showFollowButton: false,
+      showCommunityLabel: true,
       onOpenDetails: () => _openThreadDetail(thread),
     );
   }
