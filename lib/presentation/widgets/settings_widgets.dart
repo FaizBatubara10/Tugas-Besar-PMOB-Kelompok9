@@ -2,15 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:unand_space/core/theme/app_theme.dart';
 
-/// Warna lokal halaman Pengaturan (sama dengan yang dipakai profile_screen).
-abstract final class SettingsColors {
-  static const green = Color(0xFF007A33);
-  static const text = Color(0xFF0B1C30);
-  static const muted = Color(0xFF3F4A3E);
-  static const divider = Color(0xFFE5EEFF);
-  static const danger = Color(0xFFBA1A1A);
-}
-
 /// AppBar seragam untuk seluruh layar Pengaturan.
 class SettingsAppBar extends StatelessWidget implements PreferredSizeWidget {
   const SettingsAppBar({super.key, required this.title});

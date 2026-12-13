@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/models/account_profile.dart';
 import 'package:unand_space/presentation/viewmodels/profile_view_model.dart';
 import 'package:unand_space/presentation/widgets/settings_widgets.dart';
@@ -43,26 +44,28 @@ class AccountSettingsScreen extends StatelessWidget {
       appBar: const SettingsAppBar(title: 'Pengaturan Akun'),
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
-            SettingsGroup(
-              children: [
-                SettingsTile(
-                  icon: Icons.edit_outlined,
-                  title: 'Edit Profil',
-                  subtitle: 'Ubah nama, username, bio, dan tautan',
-                  onTap: () => _openEditProfile(context),
-                ),
-                SettingsTile(
-                  icon: Icons.lock_outline,
-                  title: 'Ubah Kata Sandi',
-                  subtitle: 'Perbarui kata sandi akunmu',
-                  onTap: () => _openChangePassword(context),
-                ),
-              ],
-            ),
-          ],
+        child: ResponsiveCenter(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            children: [
+              SettingsGroup(
+                children: [
+                  SettingsTile(
+                    icon: Icons.edit_outlined,
+                    title: 'Edit Profil',
+                    subtitle: 'Ubah nama, username, bio, dan tautan',
+                    onTap: () => _openEditProfile(context),
+                  ),
+                  SettingsTile(
+                    icon: Icons.lock_outline,
+                    title: 'Ubah Kata Sandi',
+                    subtitle: 'Perbarui kata sandi akunmu',
+                    onTap: () => _openChangePassword(context),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

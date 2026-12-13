@@ -6,6 +6,7 @@ import 'package:unand_space/models/thread_comment.dart';
 import 'package:unand_space/models/thread_post.dart';
 import 'package:unand_space/models/user_profile.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/presentation/viewmodels/thread_detail_view_model.dart';
 import 'package:unand_space/presentation/viewmodels/hidden_content_view_model.dart';
 import 'package:unand_space/presentation/widgets/app_snackbar.dart';
@@ -250,9 +251,11 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
       builder: (context, _) => Scaffold(
         appBar: AppBar(title: const Text('Detail Postingan')),
         body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
+          child: ResponsiveCenter(
+            maxWidth: AppBreakpoints.feedMaxWidth,
+            child: Column(
+              children: [
+                Expanded(
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: 12),
                   children: [
@@ -308,6 +311,7 @@ class _ThreadDetailScreenState extends State<ThreadDetailScreen> {
               ),
               _buildCommentComposer(),
             ],
+          ),
           ),
         ),
       ),

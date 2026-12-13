@@ -15,6 +15,7 @@ import 'package:unand_space/presentation/viewmodels/report_form_view_model.dart'
 import 'package:unand_space/repositories/report_repository.dart';
 // Tema aplikasi
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 // Layar sukses setelah laporan terkirim
 import 'report_success_screen.dart';
 
@@ -188,7 +189,8 @@ class _ReportFormViewState extends State<_ReportFormView> {
           ],
         ),
         body: SafeArea(
-          child: SingleChildScrollView(
+          child: ResponsiveCenter(
+            child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             child: Column(
@@ -402,6 +404,7 @@ class _ReportFormViewState extends State<_ReportFormView> {
                 ),
               ],
             ),
+          ),
           ),
         ),
       ),

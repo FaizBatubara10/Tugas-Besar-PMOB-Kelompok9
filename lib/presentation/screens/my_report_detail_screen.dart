@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:unand_space/models/report.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/core/theme/report_status_style.dart';
 import 'package:unand_space/presentation/widgets/report_timeline.dart';
 import 'my_reports_screen.dart' show StatusChip;
@@ -23,7 +24,8 @@ class MyReportDetailScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Detail laporan')),
-      body: ListView(
+      body: ResponsiveCenter(
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: <Widget>[
           Align(
@@ -112,6 +114,7 @@ class MyReportDetailScreen extends StatelessWidget {
             ],
           ),
         ],
+        ),
       ),
     );
   }

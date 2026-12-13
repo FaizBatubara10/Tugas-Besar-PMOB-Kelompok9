@@ -11,6 +11,7 @@ import 'package:unand_space/config/routing/app_routes.dart';
 import 'package:unand_space/core/theme/app_spacing.dart';
 import 'package:unand_space/core/theme/app_text_styles.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/presentation/viewmodels/community_membership_view_model.dart';
 import 'package:unand_space/presentation/viewmodels/notification_view_model.dart';
 import 'package:unand_space/presentation/widgets/app_bottom_nav.dart';
@@ -18,40 +19,29 @@ import 'package:unand_space/presentation/widgets/community/category_badge.dart';
 import 'package:unand_space/presentation/widgets/community/community_avatar.dart';
 import 'package:unand_space/presentation/widgets/community/community_join_button.dart';
 
-/// Warna adaptif untuk halaman Jelajah Komunitas.
-/// Mode gelap menggunakan hitam murni, bukan hijau gelap.
+/// Warna adaptif untuk halaman Jelajah Komunitas — tersinkron dengan AppTheme.
 extension _CommunityExploreTheme on BuildContext {
-  bool get _isExploreDark => Theme.of(this).brightness == Brightness.dark;
+  Color get _exploreBackground => adaptiveBackground;
 
-  Color get _exploreBackground =>
-      _isExploreDark ? Colors.black : const Color(0xFFF8F9FF);
+  Color get _exploreSurface => adaptiveSurface;
 
-  Color get _exploreSurface =>
-      _isExploreDark ? const Color(0xFF121212) : Colors.white;
+  Color get _exploreChip => adaptiveSurfaceVariant;
 
-  Color get _exploreChip =>
-      _isExploreDark ? const Color(0xFF252525) : const Color(0xFFE5EDFF);
+  Color get _exploreOutline => adaptiveBorder;
 
-  Color get _exploreOutline =>
-      _isExploreDark ? const Color(0xFF383838) : const Color(0xFFDDE3EE);
+  Color get _explorePrimary => adaptivePrimary;
 
-  Color get _explorePrimary =>
-      _isExploreDark ? const Color(0xFF66BB6A) : const Color(0xFF00601F);
+  Color get _exploreTextPrimary => adaptiveTextPrimary;
 
-  Color get _exploreTextPrimary =>
-      _isExploreDark ? const Color(0xFFF5F5F5) : const Color(0xFF0B1C30);
+  Color get _exploreTextSecondary => adaptiveTextSecondary;
 
-  Color get _exploreTextSecondary =>
-      _isExploreDark ? const Color(0xFFBDBDBD) : const Color(0xFF5B6472);
-
-  Color get _exploreTextHint =>
-      _isExploreDark ? const Color(0xFF888888) : const Color(0xFFC4CAD4);
+  Color get _exploreTextHint => adaptiveTextHint;
 }
 
-const double _kMaxContentWidth = 1280;
-const double _kTwoColumnBreakpoint = 560;
-const double _kThreeColumnBreakpoint = 900;
-const double _kWideScreenWidth = 900;
+const double _kMaxContentWidth = AppBreakpoints.maxAppWidth;
+const double _kTwoColumnBreakpoint = AppBreakpoints.twoColumn;
+const double _kThreeColumnBreakpoint = AppBreakpoints.threeColumn;
+const double _kWideScreenWidth = AppBreakpoints.wideScreen;
 
 /// Gabungkan data repository dan data dummy tanpa duplikasi ID.
 List<Community> _withDummy(List<Community> fromRepo) {

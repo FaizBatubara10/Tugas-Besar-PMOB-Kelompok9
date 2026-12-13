@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+﻿import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -10,6 +10,7 @@ import 'package:unand_space/models/thread_post.dart';
 import 'package:unand_space/models/user_profile.dart';
 import 'package:unand_space/repositories/community_repository.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/core/utils/validators.dart';
 import 'package:unand_space/presentation/viewmodels/community_membership_view_model.dart';
 import 'package:unand_space/presentation/viewmodels/create_thread_view_model.dart';
@@ -171,7 +172,8 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
           ),
           body: SafeArea(
             top: false,
-            child: Column(
+            child: ResponsiveCenter(
+              child: Column(
               children: [
                 Expanded(
                   child: SingleChildScrollView(
@@ -182,7 +184,7 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _buildAuthorRow(),
-                          const Divider(height: 1, color: AppColors.border),
+                          Divider(height: 1, color: context.adaptiveBorder),
                           Padding(
                             padding: const EdgeInsets.all(16),
                             child: Column(
@@ -207,7 +209,7 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
                             onRemovePhoto: _viewModel.removePhoto,
                             onRemoveDocument: _viewModel.removeDocument,
                           ),
-                          const Divider(height: 1, color: AppColors.border),
+                          Divider(height: 1, color: context.adaptiveBorder),
                           _buildAnonymousSwitch(),
                         ],
                       ),
@@ -227,6 +229,7 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
                   onPost: _submit,
                 ),
               ],
+            ),
             ),
           ),
         ),
@@ -250,11 +253,11 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
     String roleLabel(Community c) {
       switch (c.myRole) {
         case CommunityRole.creator:
-          return 'Pembuat Komunitas • ${c.category.label}';
+          return 'Pembuat Komunitas â€¢ ${c.category.label}';
         case CommunityRole.moderator:
-          return 'Moderator • ${c.category.label}';
+          return 'Moderator â€¢ ${c.category.label}';
         case CommunityRole.guest:
-          return 'Anggota • ${c.category.label}';
+          return 'Anggota â€¢ ${c.category.label}';
       }
     }
 
@@ -453,7 +456,6 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
       ),
       decoration: const InputDecoration(
         hintText: 'Judul utas...',
-        hintStyle: TextStyle(color: Color(0xFFA3ACA8)),
         border: InputBorder.none,
         counterText: '',
         contentPadding: EdgeInsets.zero,
@@ -517,7 +519,6 @@ class _CreateThreadScreenState extends State<CreateThreadScreen> {
       ),
       decoration: const InputDecoration(
         hintText: 'Tuliskan isi utas, pertanyaan, atau informasi kampus...',
-        hintStyle: TextStyle(color: Color(0xFFA3ACA8)),
         border: InputBorder.none,
         counterText: '',
         contentPadding: EdgeInsets.zero,

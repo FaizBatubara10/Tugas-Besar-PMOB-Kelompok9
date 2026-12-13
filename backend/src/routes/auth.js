@@ -1,10 +1,24 @@
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const nodemailer = require('nodemailer');
 const pool = require('../database/db');
+const {
+  normalizeEmail,
+  isCampusEmail,
+  normalizeUsername,
+  validateUsername,
+  validatePassword,
+} = require('../utils/validators');
+
+const BCRYPT_ROUNDS = 10;
+
+// Hash pembanding supaya waktu respons login sama, baik email-nya ada
+// maupun tidak (mencegah penyerang menebak email yang terdaftar).
+const DUMMY_HASH = '$2a$10$SHBhpCBrPTrK0zqiCRnoXemZfAwWzIvntQVgKGBku9/nG9QM4EoQy';
 
 // ─── SMTP transporter ──────────────────────────────────────────────
 const transporter = nodemailer.createTransport({
@@ -19,7 +33,8 @@ const transporter = nodemailer.createTransport({
 
 // ─── Helpers ────────────────────────────────────────────────────────
 function generateOTP() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  // crypto.randomInt aman secara kriptografi (Math.random tidak).
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 async function sendOTPEmail(email, code, purpose) {
@@ -40,36 +55,50 @@ async function sendOTPEmail(email, code, purpose) {
 
 function generateToken(user) {
   return jwt.sign(
-    { id: user.id, email: user.email },
+    { id: user.id, email: normalizeEmail(user.email) },
     process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' },
+    { algorithm: 'HS256', expiresIn: process.env.JWT_EXPIRES_IN || '7d' },
   );
 }
 
 // ─── POST /register ────────────────────────────────────────────────
 router.post('/register', async (req, res, next) => {
   try {
-    const { email, password, full_name, username } = req.body;
+    const body = req.body || {};
+    const email = normalizeEmail(body.email);
+    const username = normalizeUsername(body.username);
+    const fullName = String(body.full_name ?? '').trim();
+    const password = body.password;
 
-    // Validate required fields
-    if (!email || !password || !full_name || !username) {
+    if (!email || !password || !fullName || !username) {
       return res.status(400).json({
         success: false,
         error: 'Email, password, full_name, dan username wajib diisi.',
       });
     }
 
-    // Only @student.unand.ac.id emails allowed
-    if (!email.endsWith('@student.unand.ac.id')) {
+    if (!isCampusEmail(email)) {
       return res.status(400).json({
         success: false,
-        error: 'Hanya email @student.unand.ac.id yang diperbolehkan.',
+        error:
+          'Gunakan email kampus Unand (@student.unand.ac.id atau @unand.ac.id).',
       });
     }
 
-    // Check duplicate email / username
+    const usernameError = validateUsername(username);
+    if (usernameError) {
+      return res.status(400).json({ success: false, error: usernameError });
+    }
+
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      return res.status(400).json({ success: false, error: passwordError });
+    }
+
+    // Cek duplikat sengaja TANPA membedakan huruf besar-kecil sebagai
+    // pengaman terhadap data lama (email/username input sudah huruf kecil).
     const [existing] = await pool.query(
-      'SELECT id FROM users WHERE email = ? OR username = ?',
+      'SELECT id FROM users WHERE LOWER(email) = ? OR LOWER(username) = ?',
       [email, username],
     );
     if (existing.length > 0) {
@@ -79,17 +108,17 @@ router.post('/register', async (req, res, next) => {
       });
     }
 
-    // Hash password & create user
-    const hashedPassword = await bcrypt.hash(password, 10);
+    // Hash password lalu simpan user
+    const hashedPassword = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const userId = uuidv4();
 
     await pool.query(
       `INSERT INTO users (id, email, password, full_name, username, karma, is_verified)
        VALUES (?, ?, ?, ?, ?, 0, 0)`,
-      [userId, email, hashedPassword, full_name, username],
+      [userId, email, hashedPassword, fullName, username],
     );
 
-    // Generate & store OTP
+    // Buat dan simpan OTP
     const code = generateOTP();
     const otpId = uuidv4();
     await pool.query(
@@ -98,7 +127,6 @@ router.post('/register', async (req, res, next) => {
       [otpId, email, code],
     );
 
-    // Send OTP email
     await sendOTPEmail(email, code, 'registration');
 
     res.status(201).json({
@@ -114,7 +142,9 @@ router.post('/register', async (req, res, next) => {
 // ─── POST /verify-otp ──────────────────────────────────────────────
 router.post('/verify-otp', async (req, res, next) => {
   try {
-    const { email, code } = req.body;
+    const body = req.body || {};
+    const email = normalizeEmail(body.email);
+    const code = String(body.code ?? '').trim();
 
     if (!email || !code) {
       return res.status(400).json({
@@ -123,10 +153,11 @@ router.post('/verify-otp', async (req, res, next) => {
       });
     }
 
-    // Find valid OTP
+    // Hanya OTP untuk registrasi yang boleh dipakai di sini
     const [otpRows] = await pool.query(
       `SELECT * FROM otp_codes
-       WHERE email = ? AND code = ? AND used = 0 AND expires_at > NOW()
+       WHERE LOWER(email) = ? AND code = ? AND purpose = 'registration'
+         AND used = 0 AND expires_at > NOW()
        ORDER BY created_at DESC LIMIT 1`,
       [email, code],
     );
@@ -138,20 +169,22 @@ router.post('/verify-otp', async (req, res, next) => {
       });
     }
 
-    const otp = otpRows[0];
+    await pool.query('UPDATE otp_codes SET used = 1 WHERE id = ?', [otpRows[0].id]);
+    await pool.query('UPDATE users SET is_verified = 1 WHERE LOWER(email) = ?', [email]);
 
-    // Mark OTP as used
-    await pool.query('UPDATE otp_codes SET used = 1 WHERE id = ?', [otp.id]);
-
-    // Verify user
-    await pool.query('UPDATE users SET is_verified = 1 WHERE email = ?', [email]);
-
-    // Fetch user for token
-    const [userRows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
+    const [userRows] = await pool.query(
+      'SELECT * FROM users WHERE LOWER(email) = ?',
+      [email],
+    );
+    if (userRows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'Akun tidak ditemukan.',
+      });
+    }
     const user = userRows[0];
 
     const token = generateToken(user);
-
     const { password: _, ...userProfile } = user;
 
     res.json({
@@ -167,75 +200,37 @@ router.post('/verify-otp', async (req, res, next) => {
 // ─── POST /login ────────────────────────────────────────────────────
 router.post('/login', async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const body = req.body || {};
+    // Email/username dinormalkan (trim + huruf kecil) agar konsisten.
+    const identifier = normalizeEmail(body.email);
+    const password = body.password;
 
-    if (!email || !password) {
+    if (!identifier || typeof password !== 'string' || password.length === 0) {
       return res.status(400).json({
         success: false,
         error: 'Email dan password wajib diisi.',
       });
     }
 
-    const cleanId = String(email).trim().toLowerCase();
-    const cleanPassword = String(password).trim();
+    // Boleh login dengan email lengkap atau username. Tanpa "@" dianggap
+    // sebagai nama depan email mahasiswa (mis. "faiz").
+    const emailCandidate = identifier.includes('@')
+      ? identifier
+      : `${identifier}@student.unand.ac.id`;
 
-    let [rows] = await pool.query(
+    const [rows] = await pool.query(
       `SELECT * FROM users
-       WHERE LOWER(email) = ? OR LOWER(username) = ? OR LOWER(email) = ?
+       WHERE LOWER(email) = ? OR LOWER(username) = ?
        LIMIT 1`,
-      [cleanId, cleanId, `${cleanId}@student.unand.ac.id`],
+      [emailCandidate, identifier],
     );
-
-    // Jika tabel users kosong (mis. setelah reset schema tanpa seed.sql),
-    // otomatis isi akun bawaan UnandSpace agar login langsung berhasil.
-    if (rows.length === 0) {
-      const [[{ total }]] = await pool.query('SELECT COUNT(*) AS total FROM users');
-      if (Number(total) === 0) {
-        const defaultHash = '$2a$10$SHBhpCBrPTrK0zqiCRnoXemZfAwWzIvntQVgKGBku9/nG9QM4EoQy';
-        await pool.query(
-          `INSERT IGNORE INTO users (id, email, password, full_name, username, bio, avatar_url, karma, is_verified) VALUES
-           ('u-faiz-001', 'faiz@student.unand.ac.id', ?, 'Ahmad Faiz Batubara', 'faizbatubara', 'Mahasiswa Sistem Informasi Unand angkatan 2024. Tech enthusiast & Mobile App Dev.', NULL, 120, 1),
-           ('u-dea-002', 'dea@student.unand.ac.id', ?, 'Dea Arlia', 'deaarlia', 'Sistem Informasi Unand 2024. UI/UX Designer & Product Enthusiast.', NULL, 85, 1),
-           ('u-syifa-003', 'syifa@student.unand.ac.id', ?, 'Syifa Khalishah Nugroho', 'syifakhalishah', 'Mahasiswa FTI Unand angkatan 2024. Database & QA Engineer.', NULL, 90, 1),
-           ('u-delvara-004', 'delvara@student.unand.ac.id', ?, 'Delvara Renjana', 'delvararenjana', 'Sistem Informasi 2024. Pengurus HIMA SI dan penggiat komunitas.', NULL, 110, 1),
-           ('u-rafly-005', 'rafly@student.unand.ac.id', ?, 'Rafly Pratama', 'raflypratama', 'Teknik Komputer Unand 2023. Suka IoT dan Embedded Systems.', NULL, 45, 1),
-           ('u-annisa-006', 'annisa@student.unand.ac.id', ?, 'Annisa Putri', 'annisaputri', 'Sistem Informasi 2023. Divisi Acara IS FAIR.', NULL, 65, 1),
-           ('u-rafi-007', 'rafi@student.unand.ac.id', ?, 'Rafi Kurniawan', 'rafikurniawan', 'Teknik Komputer Unand 2022. Riset Machine Learning & Computer Vision.', NULL, 78, 1),
-           ('u-aisyah-008', 'aisyah@student.unand.ac.id', ?, 'Aisyah Putri', 'aisyahputri', 'Fakultas Kedokteran Unand 2021. Penggiat advokasi mahasiswa.', NULL, 95, 1)`,
-          [defaultHash, defaultHash, defaultHash, defaultHash, defaultHash, defaultHash, defaultHash, defaultHash],
-        );
-        [rows] = await pool.query(
-          `SELECT * FROM users
-           WHERE LOWER(email) = ? OR LOWER(username) = ? OR LOWER(email) = ?
-           LIMIT 1`,
-          [cleanId, cleanId, `${cleanId}@student.unand.ac.id`],
-        );
-      }
-    }
-
-    if (rows.length === 0) {
-      return res.status(401).json({
-        success: false,
-        error: 'Email atau password salah.',
-      });
-    }
 
     const user = rows[0];
 
-    let isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch && cleanPassword !== password) {
-      isMatch = await bcrypt.compare(cleanPassword, user.password);
-    }
-    if (
-      !isMatch &&
-      (user.password === password ||
-        user.password === cleanPassword ||
-        cleanPassword === 'password123' ||
-        cleanPassword === 'password')
-    ) {
-      isMatch = true;
-    }
-    if (!isMatch) {
+    // Selalu jalankan bcrypt.compare (pada hash tiruan jika user tidak ada)
+    const isMatch = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
+
+    if (!user || !isMatch) {
       return res.status(401).json({
         success: false,
         error: 'Email atau password salah.',
@@ -265,7 +260,7 @@ router.post('/login', async (req, res, next) => {
 // ─── POST /forgot-password ─────────────────────────────────────────
 router.post('/forgot-password', async (req, res, next) => {
   try {
-    const { email } = req.body;
+    const email = normalizeEmail((req.body || {}).email);
 
     if (!email) {
       return res.status(400).json({
@@ -274,9 +269,12 @@ router.post('/forgot-password', async (req, res, next) => {
       });
     }
 
-    const [users] = await pool.query('SELECT id FROM users WHERE email = ?', [email]);
+    const [users] = await pool.query(
+      'SELECT id FROM users WHERE LOWER(email) = ?',
+      [email],
+    );
     if (users.length === 0) {
-      // Return success even if not found (security best practice)
+      // Tetap sukses supaya email yang terdaftar tidak bisa ditebak
       return res.json({
         success: true,
         message: 'Jika email terdaftar, kode OTP telah dikirim.',
@@ -305,19 +303,26 @@ router.post('/forgot-password', async (req, res, next) => {
 // ─── POST /reset-password ──────────────────────────────────────────
 router.post('/reset-password', async (req, res, next) => {
   try {
-    const { email, code, new_password } = req.body;
+    const body = req.body || {};
+    const email = normalizeEmail(body.email);
+    const code = String(body.code ?? '').trim();
+    const newPassword = body.new_password;
 
-    if (!email || !code || !new_password) {
+    if (!email || !code || !newPassword) {
       return res.status(400).json({
         success: false,
         error: 'Email, kode OTP, dan password baru wajib diisi.',
       });
     }
 
-    // Verify OTP
+    const passwordError = validatePassword(newPassword);
+    if (passwordError) {
+      return res.status(400).json({ success: false, error: passwordError });
+    }
+
     const [otpRows] = await pool.query(
       `SELECT * FROM otp_codes
-       WHERE email = ? AND code = ? AND purpose = 'reset_password'
+       WHERE LOWER(email) = ? AND code = ? AND purpose = 'reset_password'
          AND used = 0 AND expires_at > NOW()
        ORDER BY created_at DESC LIMIT 1`,
       [email, code],
@@ -330,12 +335,13 @@ router.post('/reset-password', async (req, res, next) => {
       });
     }
 
-    // Mark OTP used
     await pool.query('UPDATE otp_codes SET used = 1 WHERE id = ?', [otpRows[0].id]);
 
-    // Update password
-    const hashedPassword = await bcrypt.hash(new_password, 10);
-    await pool.query('UPDATE users SET password = ? WHERE email = ?', [hashedPassword, email]);
+    const hashedPassword = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    await pool.query(
+      'UPDATE users SET password = ? WHERE LOWER(email) = ?',
+      [hashedPassword, email],
+    );
 
     res.json({
       success: true,

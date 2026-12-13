@@ -13,6 +13,7 @@ import 'package:unand_space/presentation/screens/my_reports_screen.dart';
 import 'package:unand_space/presentation/screens/thread_detail_screen.dart';
 import 'package:unand_space/presentation/viewmodels/notification_view_model.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/presentation/widgets/app_bottom_nav.dart';
 import 'main_shell.dart';
 import 'profile_screen.dart';
@@ -254,7 +255,9 @@ class _NotificationBodyState extends State<_NotificationBody>
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: _buildAppBar(context, unread, vm),
-      body: Column(
+      body: ResponsiveCenter(
+        maxWidth: AppBreakpoints.feedMaxWidth,
+        child: Column(
         children: [
           Container(
             color: theme.scaffoldBackgroundColor,
@@ -357,6 +360,7 @@ class _NotificationBodyState extends State<_NotificationBody>
                       ),
           ),
         ],
+      ),
       ),
       bottomNavigationBar: widget.showBottomNav
           ? AppBottomNav(

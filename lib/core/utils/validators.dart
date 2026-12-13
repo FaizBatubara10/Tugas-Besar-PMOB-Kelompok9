@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Validator reusable.
 /// return null -> VALID, return 'pesan' -> TIDAK VALID.
 class Validators {
@@ -5,6 +7,58 @@ class Validators {
 
   static const int minTitleLength = 5;
   static const int minContentLength = 20;
+
+  // --- Akun (aturan sama dengan backend/src/utils/validators.js) ---
+  static const int minPasswordLength = 8;
+  static const int maxPasswordBytes = 72; // batas bcrypt
+
+  /// Email kampus Unand: @unand.ac.id beserta semua subdomainnya
+  /// (mis. student.unand.ac.id). Dicek setelah [normalizeEmail].
+  static final RegExp _campusEmail =
+      RegExp(r'^[a-z0-9._%+-]+@(?:[a-z0-9-]+\.)*unand\.ac\.id$');
+
+  /// Format email tunggal di seluruh aplikasi: trim + huruf kecil.
+  static String normalizeEmail(String? value) =>
+      (value ?? '').trim().toLowerCase();
+
+  /// Validasi email kampus. Menerima input apa adanya (dinormalkan dulu).
+  static String? email(String? value) {
+    final normalized = normalizeEmail(value);
+    if (normalized.isEmpty) return 'Email wajib diisi';
+    if (!_campusEmail.hasMatch(normalized)) {
+      return 'Gunakan email kampus Unand '
+          '(@student.unand.ac.id atau @unand.ac.id)';
+    }
+    return null;
+  }
+
+  /// Validasi sandi baru: minimal 8 karakter, ada huruf dan angka.
+  static String? password(String? value, {String fieldName = 'Kata sandi'}) {
+    if (value == null || value.isEmpty) return '$fieldName wajib diisi';
+    if (value.length < minPasswordLength) {
+      return '$fieldName minimal $minPasswordLength karakter';
+    }
+    if (utf8.encode(value).length > maxPasswordBytes) {
+      return '$fieldName terlalu panjang (maksimal $maxPasswordBytes byte)';
+    }
+    if (!RegExp(r'[A-Za-z]').hasMatch(value) ||
+        !RegExp(r'\d').hasMatch(value)) {
+      return '$fieldName harus mengandung huruf dan angka';
+    }
+    return null;
+  }
+
+  static final RegExp _username = RegExp(r'^[a-z0-9_.]{3,30}$');
+
+  /// Username: 3-30 karakter huruf kecil, angka, titik, atau garis bawah.
+  static String? username(String? value) {
+    final v = (value ?? '').trim().toLowerCase();
+    if (v.isEmpty) return 'Username wajib diisi';
+    if (!_username.hasMatch(v)) {
+      return 'Username 3-30 karakter: huruf kecil, angka, titik, atau garis bawah';
+    }
+    return null;
+  }
 
   static const List<String> documentExtensions = [
     'pdf',

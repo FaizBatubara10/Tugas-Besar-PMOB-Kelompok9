@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/presentation/viewmodels/change_password_view_model.dart';
 import 'package:unand_space/presentation/widgets/settings_widgets.dart';
 
@@ -104,7 +105,8 @@ class _ChangePasswordViewState extends State<_ChangePasswordView> {
       appBar: const SettingsAppBar(title: 'Ubah Kata Sandi'),
       body: SafeArea(
         top: false,
-        child: ListView(
+        child: ResponsiveCenter(
+          child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
             Form(
@@ -181,6 +183,7 @@ class _ChangePasswordViewState extends State<_ChangePasswordView> {
                   : const Text('Simpan Kata Sandi'),
             ),
           ],
+        ),
         ),
       ),
     );

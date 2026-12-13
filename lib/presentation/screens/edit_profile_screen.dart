@@ -8,7 +8,10 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:unand_space/models/account_profile.dart';
+import 'package:unand_space/models/user_profile.dart';
+import 'package:unand_space/core/utils/validators.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/core/utils/image_source.dart';
 import 'package:unand_space/core/utils/photo_compressor.dart';
 
@@ -165,8 +168,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _showError('Nama lengkap tidak boleh kosong.');
       return;
     }
-    if (_usernameCtrl.text.trim().isEmpty) {
-      _showError('Username tidak boleh kosong.');
+    final usernameError = Validators.username(_usernameCtrl.text);
+    if (usernameError != null) {
+      _showError(usernameError);
       return;
     }
 
@@ -174,7 +178,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     final updated = widget.initial.copyWith(
       fullName: _nameCtrl.text.trim(),
-      username: _usernameCtrl.text.trim(),
+      username: _usernameCtrl.text.trim().toLowerCase(),
       bio: _bioCtrl.text.trim(),
       linkedinUrl: _linkedinCtrl.text.trim(),
       hideYearFromPublic: _hideYear,
@@ -240,8 +244,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+      body: ResponsiveCenter(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
           // ─── Avatar ───────────────────────────────────────────────────────
           Center(
@@ -455,7 +460,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${p.username}@student.unand.ac.id',
+                      Text(
+                          UserProfile.current.email.isNotEmpty
+                              ? UserProfile.current.email
+                              : '${p.username}@student.unand.ac.id',
                           style: text.labelSmall?.copyWith(
                               color: context.adaptivePrimary,
                               fontWeight: FontWeight.w600)),
@@ -602,6 +610,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'package:unand_space/models/thread_post.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
+import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/presentation/viewmodels/hidden_content_list_view_model.dart';
 import 'package:unand_space/presentation/viewmodels/hidden_content_view_model.dart';
 import 'package:unand_space/presentation/widgets/settings_widgets.dart';
@@ -116,20 +117,22 @@ class _HiddenContentViewState extends State<_HiddenContentView> {
       appBar: const SettingsAppBar(title: 'Utas & Komentar Disembunyikan'),
       body: SafeArea(
         top: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Text(
-                'Konten yang kamu sembunyikan hanya hilang dari tampilanmu '
-                'dan tidak dihapus.',
-                style: TextStyle(color: context.adaptiveTextSecondary, fontSize: 12),
+        child: ResponsiveCenter(
+          child: Column(
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Text(
+                  'Konten yang kamu sembunyikan hanya hilang dari tampilanmu '
+                  'dan tidak dihapus.',
+                  style: TextStyle(color: context.adaptiveTextSecondary, fontSize: 12),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            _buildTabs(threads.length, comments.length),
-            Expanded(child: _buildBody(vm, threads, comments)),
-          ],
+              const SizedBox(height: 8),
+              _buildTabs(threads.length, comments.length),
+              Expanded(child: _buildBody(vm, threads, comments)),
+            ],
+          ),
         ),
       ),
     );

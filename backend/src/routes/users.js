@@ -4,6 +4,11 @@ const bcrypt = require('bcryptjs');
 const pool = require('../database/db');
 const { authenticate } = require('../middleware/auth');
 const { uploadSingle } = require('../middleware/upload');
+const {
+  normalizeUsername,
+  validateUsername,
+  validatePassword,
+} = require('../utils/validators');
 
 // All routes require authentication
 router.use(authenticate);
@@ -38,9 +43,18 @@ router.put('/me', async (req, res, next) => {
       avatarColumnChecked = true;
       await pool
         .query('ALTER TABLE users MODIFY COLUMN avatar_url LONGTEXT DEFAULT NULL')
-        .catch(() => {});
+        .catch(() => { });
     }
-    const { full_name, username, bio, linkedin_url, avatar_url } = req.body;
+    const { full_name, bio, linkedin_url, avatar_url } = req.body;
+    // Username memakai aturan yang sama dengan registrasi (huruf kecil).
+    const username =
+      req.body.username === undefined ? undefined : normalizeUsername(req.body.username);
+    if (username !== undefined) {
+      const usernameError = validateUsername(username);
+      if (usernameError) {
+        return res.status(400).json({ success: false, error: usernameError });
+      }
+    }
 
     // Check username uniqueness if changing
     if (username) {
@@ -60,8 +74,8 @@ router.put('/me', async (req, res, next) => {
     const values = [];
 
     if (full_name !== undefined) { fields.push('full_name = ?'); values.push(full_name); }
-    if (username !== undefined)  { fields.push('username = ?');  values.push(username); }
-    if (bio !== undefined)       { fields.push('bio = ?');       values.push(bio); }
+    if (username !== undefined) { fields.push('username = ?'); values.push(username); }
+    if (bio !== undefined) { fields.push('bio = ?'); values.push(bio); }
     if (linkedin_url !== undefined) { fields.push('linkedin_url = ?'); values.push(linkedin_url); }
     if (avatar_url !== undefined) { fields.push('avatar_url = ?'); values.push(avatar_url); }
 
@@ -121,6 +135,17 @@ router.put('/me/password', async (req, res, next) => {
       return res.status(400).json({
         success: false,
         error: 'Password lama dan password baru wajib diisi.',
+      });
+    }
+
+    const passwordError = validatePassword(new_password);
+    if (passwordError) {
+      return res.status(400).json({ success: false, error: passwordError });
+    }
+    if (new_password === old_password) {
+      return res.status(400).json({
+        success: false,
+        error: 'Password baru tidak boleh sama dengan yang lama.',
       });
     }
 
