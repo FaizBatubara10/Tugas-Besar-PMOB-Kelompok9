@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:unand_space/models/notification_item.dart';
-import 'package:unand_space/notification_service.dart';
 import 'package:unand_space/services/api_service.dart';
 
 /// ViewModel untuk halaman Notifikasi.
@@ -33,17 +32,7 @@ class NotificationViewModel extends ChangeNotifier {
   bool _disposed = false;
   int _generation = 0;
 
-  /// Id notifikasi yang sudah pernah dimunculkan sebagai notifikasi sistem.
-  final Set<String> _announcedIds = <String>{};
-
-  /// Refresh pertama hanya mencatat notifikasi lama (tanpa memunculkannya),
-  /// supaya HP tidak "meledak" notifikasi setiap aplikasi dibuka.
-  bool _baselineDone = false;
-
   Timer? _pollTimer;
-
-  /// Maksimal notifikasi sistem yang dimunculkan satu per satu sekaligus.
-  static const int _maxPopupsPerCheck = 3;
 
   /// Mulai polling berkala (NFR-09). Tiap [interval], daftar notifikasi
   /// dibentuk ulang; yang baru dimunculkan sebagai notifikasi di atas layar.
@@ -102,7 +91,6 @@ class NotificationViewModel extends ChangeNotifier {
       if (_disposed || generation != _generation) return;
       _all = items; // server sudah mengurutkan terbaru di atas
       _errorMessage = null;
-      _announceNew(_all);
     } catch (e) {
       if (_disposed || generation != _generation) return;
       debugPrint('Notifikasi GAGAL dimuat: $e');
@@ -112,37 +100,6 @@ class NotificationViewModel extends ChangeNotifier {
     }
     _isLoading = false;
     notifyListeners();
-  }
-
-  /// Munculkan notifikasi sistem untuk item yang belum pernah diumumkan.
-  void _announceNew(List<NotificationItem> items) {
-    final fresh = <NotificationItem>[];
-    for (final n in items) {
-      if (_announcedIds.add(n.id) && _baselineDone && !n.isRead) {
-        fresh.add(n);
-      }
-    }
-    _baselineDone = true;
-    if (fresh.isEmpty) return;
-
-    // `items` sudah terurut terbaru di atas; tampilkan yang terlama dulu
-    // supaya yang terbaru berada paling atas di bilah notifikasi HP.
-    final shown = fresh.take(_maxPopupsPerCheck).toList().reversed;
-    for (final n in shown) {
-      NotificationService.show(
-        '${n.actorName} ${n.message}',
-        n.preview,
-        payload: n.id,
-      );
-    }
-
-    final rest = fresh.length - _maxPopupsPerCheck;
-    if (rest > 0) {
-      NotificationService.show(
-        'UnandSpace',
-        '+$rest notifikasi baru lainnya',
-      );
-    }
   }
 
   /// Tampilkan [pageSize] notifikasi berikutnya.
@@ -156,9 +113,7 @@ class NotificationViewModel extends ChangeNotifier {
   void markAsRead(String id) {
     final index = _all.indexWhere((n) => n.id == id);
     if (index < 0 || _all[index].isRead) return;
-    _all = [
-      for (final n in _all) n.id == id ? n.copyWith(isRead: true) : n,
-    ];
+    _all = [for (final n in _all) n.id == id ? n.copyWith(isRead: true) : n];
     notifyListeners();
     ApiService.instance.put('/notifications/$id/read').catchError((Object e) {
       debugPrint('markAsRead GAGAL: $e');

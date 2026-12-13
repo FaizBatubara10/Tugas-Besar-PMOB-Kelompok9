@@ -1,8 +1,57 @@
 const express = require('express');
+const { v4: uuidv4 } = require('uuid');
 const db = require('../database/db');
 const { authenticate } = require('../middleware/auth');
 
 const router = express.Router();
+
+router.put('/device', authenticate, async (req, res, next) => {
+  try {
+    const installationId = req.body.installation_id?.trim();
+    if (!installationId) {
+      return res.status(400).json({
+        success: false,
+        error: 'installation_id wajib diisi',
+      });
+    }
+
+    await db.query(
+      `INSERT INTO user_fcm_devices
+       (id, user_id, installation_id, platform)
+       VALUES (?, ?, ?, 'android')
+       ON DUPLICATE KEY UPDATE
+         user_id = VALUES(user_id),
+         platform = VALUES(platform),
+         updated_at = CURRENT_TIMESTAMP`,
+      [uuidv4(), req.user.id, installationId],
+    );
+
+    res.json({ success: true, message: 'Perangkat FCM terdaftar' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/device/unregister', authenticate, async (req, res, next) => {
+  try {
+    const installationId = req.body.installation_id?.trim();
+    if (!installationId) {
+      return res.status(400).json({
+        success: false,
+        error: 'installation_id wajib diisi',
+      });
+    }
+
+    await db.query(
+      'DELETE FROM user_fcm_devices WHERE user_id = ? AND installation_id = ?',
+      [req.user.id, installationId],
+    );
+
+    res.json({ success: true, message: 'Perangkat FCM dilepas' });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // ─── GET /api/v1/notifications ────────────────────────────────────────
 // List notifications for current user (paginated)

@@ -11,6 +11,8 @@ import 'package:unand_space/core/utils/validators.dart';
 import 'package:unand_space/presentation/viewmodels/profile_view_model.dart';
 import 'package:unand_space/presentation/viewmodels/theme_view_model.dart';
 import 'package:unand_space/presentation/widgets/settings_widgets.dart';
+import 'package:unand_space/notification_service.dart';
+
 import 'account_settings_screen.dart';
 import 'hidden_content_screen.dart';
 
@@ -38,9 +40,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(
-              foregroundColor: context.adaptiveError,
-            ),
+            style: TextButton.styleFrom(foregroundColor: context.adaptiveError),
             child: const Text('Keluar'),
           ),
         ],
@@ -48,14 +48,12 @@ class SettingsScreen extends StatelessWidget {
     );
     if (confirmed != true || !context.mounted) return;
     final navigator = Navigator.of(context);
+    await NotificationService.unregisterInstallationIdWithBackend();
     // Buang token dan semua data akun ini (profil, notifikasi, cache utas)
     // supaya akun berikutnya tidak memakai data akun sebelumnya.
     AppSession.signOut();
     // Hapus seluruh riwayat navigasi supaya tombol back tidak bisa kembali.
-    navigator.pushNamedAndRemoveUntil<void>(
-      AppRoutes.login,
-      (_) => false,
-    );
+    navigator.pushNamedAndRemoveUntil<void>(AppRoutes.login, (_) => false);
   }
 
   @override
@@ -69,56 +67,56 @@ class SettingsScreen extends StatelessWidget {
         top: false,
         child: ResponsiveCenter(
           child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
-            _AccountHeader(
-              fullName: account.fullName,
-              username: account.username,
-              email: Validators.normalizeEmail(UserProfile.current.email),
-              avatarAsset: account.avatarAsset,
-            ),
-            const SizedBox(height: 16),
-            SettingsGroup(
-              children: [
-                SettingsTile(
-                  icon: Icons.manage_accounts_outlined,
-                  title: 'Pengaturan akun',
-                  subtitle: 'Edit profil dan ubah kata sandi',
-                  onTap: () => _open(context, const AccountSettingsScreen()),
-                ),
-                SettingsTile(
-                  icon: Icons.visibility_off_outlined,
-                  title: 'Utas & komentar disembunyikan',
-                  subtitle: 'Tampilkan kembali konten yang kamu sembunyikan',
-                  onTap: () => _open(context, const HiddenContentScreen()),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            children: [
+              _AccountHeader(
+                fullName: account.fullName,
+                username: account.username,
+                email: Validators.normalizeEmail(UserProfile.current.email),
+                avatarAsset: account.avatarAsset,
+              ),
+              const SizedBox(height: 16),
+              SettingsGroup(
+                children: [
+                  SettingsTile(
+                    icon: Icons.manage_accounts_outlined,
+                    title: 'Pengaturan akun',
+                    subtitle: 'Edit profil dan ubah kata sandi',
+                    onTap: () => _open(context, const AccountSettingsScreen()),
+                  ),
+                  SettingsTile(
+                    icon: Icons.visibility_off_outlined,
+                    title: 'Utas & komentar disembunyikan',
+                    subtitle: 'Tampilkan kembali konten yang kamu sembunyikan',
+                    onTap: () => _open(context, const HiddenContentScreen()),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
 
-            // ─── Toggle Dark / Light Mode ──────────────────────────
-            SettingsGroup(
-              children: [
-                _ThemeToggleTile(
-                  isDark: themeVM.isDark,
-                  onToggle: () => themeVM.toggleTheme(),
-                ),
-              ],
-            ),
+              // ─── Toggle Dark / Light Mode ──────────────────────────
+              SettingsGroup(
+                children: [
+                  _ThemeToggleTile(
+                    isDark: themeVM.isDark,
+                    onToggle: () => themeVM.toggleTheme(),
+                  ),
+                ],
+              ),
 
-            const SizedBox(height: 16),
-            SettingsGroup(
-              children: [
-                SettingsTile(
-                  icon: Icons.logout,
-                  title: 'Keluar',
-                  destructive: true,
-                  onTap: () => _confirmLogout(context),
-                ),
-              ],
-            ),
-          ],
-        ),
+              const SizedBox(height: 16),
+              SettingsGroup(
+                children: [
+                  SettingsTile(
+                    icon: Icons.logout,
+                    title: 'Keluar',
+                    destructive: true,
+                    onTap: () => _confirmLogout(context),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -158,10 +156,7 @@ class _ThemeToggleTile extends StatelessWidget {
       ),
       subtitle: Text(
         isDark ? 'Mode gelap aktif' : 'Mode terang aktif',
-        style: TextStyle(
-          color: context.adaptiveTextSecondary,
-          fontSize: 12,
-        ),
+        style: TextStyle(color: context.adaptiveTextSecondary, fontSize: 12),
       ),
       trailing: Switch(
         value: isDark,

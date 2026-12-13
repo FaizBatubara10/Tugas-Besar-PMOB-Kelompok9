@@ -2,17 +2,29 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../database/db');
 const { authenticate, optionalAuth } = require('../middleware/auth');
+const { sendPushToUser } = require('../utils/fcm');
 
 const router = express.Router();
 
 // Helper to create notifications
 async function createNotification(conn, { userId, type, title, message, actorId, targetType, targetId }) {
   if (userId === actorId) return; // Don't notify self
+  const id = uuidv4();
   await conn.query(
     `INSERT INTO notifications (id, user_id, type, title, message, actor_id, target_type, target_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [uuidv4(), userId, type, title, message, actorId || null, targetType || null, targetId || null]
+    [id, userId, type, title, message, actorId || null, targetType || null, targetId || null]
   );
+  return {
+    id,
+    userId,
+    type,
+    title,
+    message,
+    actorId,
+    targetType,
+    targetId,
+  };
 }
 
 // ─── GET /api/v1/comments/thread/:threadId ────────────────────────────
@@ -161,9 +173,10 @@ router.post('/', authenticate, async (req, res, next) => {
     const [actorUser] = await conn.query('SELECT full_name FROM users WHERE id = ?', [req.user.id]);
     const actorName = is_anonymous ? 'Mahasiswa Anonim' : actorUser[0]?.full_name || 'Seseorang';
 
+    let notificationPayload = null;
     if (parentComment) {
       // Notify parent comment author (reply)
-      await createNotification(conn, {
+      notificationPayload = await createNotification(conn, {
         userId: parentComment.author_id,
         type: 'reply',
         title: 'Balasan Baru',
@@ -174,7 +187,7 @@ router.post('/', authenticate, async (req, res, next) => {
       });
     } else {
       // Notify thread author (new comment)
-      await createNotification(conn, {
+      notificationPayload = await createNotification(conn, {
         userId: thread.author_id,
         type: 'comment',
         title: 'Komentar Baru',
@@ -186,6 +199,16 @@ router.post('/', authenticate, async (req, res, next) => {
     }
 
     await conn.commit();
+
+    if (notificationPayload) {
+      await sendPushToUser(db, notificationPayload.userId, {
+        title: notificationPayload.title,
+        body: notificationPayload.message,
+        notificationId: notificationPayload.id,
+        targetType: notificationPayload.targetType,
+        targetId: notificationPayload.targetId,
+      });
+    }
 
     const [newComment] = await db.query(
       `SELECT c.*, u.full_name as author_name, u.avatar_url as author_avatar
@@ -412,6 +435,7 @@ router.post('/:id/accept', authenticate, async (req, res, next) => {
 
     await conn.beginTransaction();
 
+    let notificationPayload = null;
     if (is_accepted === 1) {
       // Unmark
       await conn.query('UPDATE comments SET is_accepted = 0 WHERE id = ?', [id]);
@@ -422,7 +446,7 @@ router.post('/:id/accept', authenticate, async (req, res, next) => {
       await conn.query('UPDATE comments SET is_accepted = 1 WHERE id = ?', [id]);
 
       // Notify comment author
-      await createNotification(conn, {
+      notificationPayload = await createNotification(conn, {
         userId: comment_author_id,
         type: 'accepted_answer',
         title: 'Jawaban Terbaik!',
@@ -434,6 +458,16 @@ router.post('/:id/accept', authenticate, async (req, res, next) => {
     }
 
     await conn.commit();
+
+    if (notificationPayload) {
+      await sendPushToUser(db, notificationPayload.userId, {
+        title: notificationPayload.title,
+        body: notificationPayload.message,
+        notificationId: notificationPayload.id,
+        targetType: notificationPayload.targetType,
+        targetId: notificationPayload.targetId,
+      });
+    }
 
     res.json({
       success: true,

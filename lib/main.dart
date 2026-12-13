@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/repositories/community_repository.dart';
 import 'package:unand_space/repositories/http_community_repository.dart';
@@ -13,6 +15,7 @@ import 'package:unand_space/presentation/viewmodels/profile_view_model.dart';
 import 'package:unand_space/presentation/viewmodels/theme_view_model.dart';
 
 import 'notification_service.dart';
+import 'firebase_options.dart';
 import 'services/app_session.dart';
 
 import 'package:unand_space/config/routing/app_routes.dart';
@@ -26,7 +29,11 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
 
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+
   await NotificationService.init(
+    navigatorKey: appNavigatorKey,
     onTap: (_) {
       appNavigatorKey.currentState?.pushNamed(AppRoutes.notification);
     },

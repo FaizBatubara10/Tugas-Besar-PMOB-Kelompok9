@@ -61,6 +61,19 @@ npm start            # atau npm run dev (dengan nodemon)
 ```
 Server akan aktif di `http://localhost:3000`.
 
+### Firebase Cloud Messaging
+
+Backend memakai Firebase Admin SDK untuk mengirim push notification ke
+perangkat yang sudah terdaftar. Buat service account dari Firebase Console,
+lalu simpan JSON-nya di luar Git dan set environment variable:
+
+```env
+GOOGLE_APPLICATION_CREDENTIALS=/absolute/path/firebase-service-account.json
+```
+
+Untuk deployment non-Firebase, set variabel environment yang sama pada
+server deployment. Jangan commit service account JSON ke repository.
+
 ---
 
 ## 🔑 Akun Demo (dari seed.sql)

@@ -2,16 +2,28 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../database/db');
 const { authenticate } = require('../middleware/auth');
+const { sendPushToUser } = require('../utils/fcm');
 
 const router = express.Router();
 
 // Helper to create notifications
 async function createNotification(conn, { userId, type, title, message, actorId, targetType, targetId }) {
+  const id = uuidv4();
   await conn.query(
     `INSERT INTO notifications (id, user_id, type, title, message, actor_id, target_type, target_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [uuidv4(), userId, type, title, message, actorId || null, targetType || null, targetId || null]
+    [id, userId, type, title, message, actorId || null, targetType || null, targetId || null]
   );
+  return {
+    id,
+    userId,
+    type,
+    title,
+    message,
+    actorId,
+    targetType,
+    targetId,
+  };
 }
 
 // ─── POST /api/v1/reports ─────────────────────────────────────────────
@@ -249,7 +261,7 @@ router.put('/:id/reject', authenticate, async (req, res, next) => {
     );
 
     // Notify reporter
-    await createNotification(conn, {
+    const notificationPayload = await createNotification(conn, {
       userId: reporter_id,
       type: 'report_status',
       title: 'Status Laporan Diperbarui',
@@ -260,6 +272,16 @@ router.put('/:id/reject', authenticate, async (req, res, next) => {
     });
 
     await conn.commit();
+
+    if (notificationPayload) {
+      await sendPushToUser(db, notificationPayload.userId, {
+        title: notificationPayload.title,
+        body: notificationPayload.message,
+        notificationId: notificationPayload.id,
+        targetType: notificationPayload.targetType,
+        targetId: notificationPayload.targetId,
+      });
+    }
     res.json({ success: true, message: 'Laporan berhasil ditolak' });
   } catch (err) {
     await conn.rollback();
@@ -343,7 +365,7 @@ router.put('/:id/process', authenticate, async (req, res, next) => {
     );
 
     // 4. Notify reporter
-    await createNotification(conn, {
+    const notificationPayload = await createNotification(conn, {
       userId: reporter_id,
       type: 'report_status',
       title: 'Laporan Ditindaklanjuti',
@@ -354,6 +376,16 @@ router.put('/:id/process', authenticate, async (req, res, next) => {
     });
 
     await conn.commit();
+
+    if (notificationPayload) {
+      await sendPushToUser(db, notificationPayload.userId, {
+        title: notificationPayload.title,
+        body: notificationPayload.message,
+        notificationId: notificationPayload.id,
+        targetType: notificationPayload.targetType,
+        targetId: notificationPayload.targetId,
+      });
+    }
     res.json({
       success: true,
       message: 'Laporan diproses: konten telah dihapus dan karma pelanggar telah dikurangi.',

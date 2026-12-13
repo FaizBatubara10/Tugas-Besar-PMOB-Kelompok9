@@ -4,6 +4,7 @@ const db = require('../database/db');
 const { authenticate, optionalAuth } = require('../middleware/auth');
 const { uploadPhotos } = require('../middleware/upload');
 const { notifyOnce, actorNameOf } = require('../utils/notify');
+const { sendPushToUser } = require('../utils/fcm');
 
 const router = express.Router();
 
@@ -446,9 +447,10 @@ router.post('/:id/pin', authenticate, async (req, res, next) => {
       'SELECT author_id, title FROM threads WHERE id = ?',
       [id]
     );
+    let notificationPayload = null;
     if (pinned.length) {
       const actorName = await actorNameOf(conn, req.user.id);
-      await notifyOnce(conn, {
+      notificationPayload = await notifyOnce(conn, {
         userId: pinned[0].author_id,
         type: 'pinned',
         title: 'Utas Disematkan',
@@ -460,6 +462,15 @@ router.post('/:id/pin', authenticate, async (req, res, next) => {
     }
 
     await conn.commit();
+    if (notificationPayload) {
+      await sendPushToUser(db, notificationPayload.userId, {
+        title: notificationPayload.title,
+        body: notificationPayload.message,
+        notificationId: notificationPayload.id,
+        targetType: notificationPayload.targetType,
+        targetId: notificationPayload.targetId,
+      });
+    }
     res.json({ success: true, message: 'Utas berhasil disematkan' });
   } catch (err) {
     await conn.rollback();
@@ -565,9 +576,10 @@ router.post('/:id/vote', authenticate, async (req, res, next) => {
       }
     }
 
+    let notificationPayload = null;
     if (becameUpvote) {
       const actorName = await actorNameOf(conn, req.user.id);
-      await notifyOnce(conn, {
+      notificationPayload = await notifyOnce(conn, {
         userId: thread[0].author_id,
         type: 'upvote',
         title: 'Utas Disukai',
@@ -579,6 +591,16 @@ router.post('/:id/vote', authenticate, async (req, res, next) => {
     }
 
     await conn.commit();
+
+    if (notificationPayload) {
+      await sendPushToUser(db, notificationPayload.userId, {
+        title: notificationPayload.title,
+        body: notificationPayload.message,
+        notificationId: notificationPayload.id,
+        targetType: notificationPayload.targetType,
+        targetId: notificationPayload.targetId,
+      });
+    }
 
     const [updated] = await db.query(
       'SELECT upvotes, downvotes FROM threads WHERE id = ?',
