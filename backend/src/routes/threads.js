@@ -15,7 +15,7 @@ router.get('/', optionalAuth, async (req, res, next) => {
     const limit = Math.min(20, Math.max(1, parseInt(req.query.limit || '20', 10)));
     const offset = (page - 1) * limit;
 
-    const { community_id, q, sort = 'newest', feed } = req.query;
+    const { community_id, q, sort = 'newest', feed, mine, author, liked } = req.query;
     const conditions = ['t.is_deleted = 0', '(c.id IS NULL OR c.is_deleted = 0)'];
     const params = [];
 
@@ -25,6 +25,36 @@ router.get('/', optionalAuth, async (req, res, next) => {
     } else if (community_id) {
       conditions.push('t.community_id = ?');
       params.push(community_id);
+    }
+
+    // mine=1 -> semua utas milik pengguna yang login (untuk Profil sendiri)
+    if (mine === '1') {
+      if (req.user) {
+        conditions.push('t.author_id = ?');
+        params.push(req.user.id);
+      } else {
+        conditions.push('1 = 0');
+      }
+    }
+
+    // liked=1 -> utas yang di-upvote pengguna yang login (tab Favorit di Profil).
+    if (liked === '1') {
+      if (req.user) {
+        conditions.push(
+          "t.id IN (SELECT target_id FROM votes WHERE target_type = 'thread' AND user_id = ? AND value = 1)",
+        );
+        params.push(req.user.id);
+      } else {
+        conditions.push('1 = 0');
+      }
+    }
+
+    // author=<username> -> utas publik milik pengguna itu (profil pengguna lain).
+    // Utas anonim tidak pernah ikut, supaya identitas penulis anonim aman.
+    if (author) {
+      conditions.push('t.is_anonymous = 0');
+      conditions.push('t.author_id = (SELECT id FROM users WHERE username = ?)');
+      params.push(String(author).trim().toLowerCase());
     }
 
     if (q) {
@@ -70,6 +100,7 @@ router.get('/', optionalAuth, async (req, res, next) => {
     let selectQuery = `
       SELECT 
         t.id, t.title, t.content, t.community_id, t.is_anonymous,
+        CASE WHEN t.is_anonymous = 1 THEN NULL ELSE t.author_id END AS author_id,
         t.is_pinned, t.is_edited, t.upvotes, t.downvotes,
         (SELECT COUNT(*) FROM comments cm WHERE cm.thread_id = t.id AND cm.is_deleted = 0) AS comment_count,
         t.created_at, t.updated_at,
@@ -151,7 +182,8 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
 
     let query = `
       SELECT 
-        t.id, t.title, t.content, t.community_id, t.author_id, t.is_anonymous,
+        t.id, t.title, t.content, t.community_id, t.is_anonymous,
+        CASE WHEN t.is_anonymous = 1 THEN NULL ELSE t.author_id END AS author_id,
         t.is_pinned, t.is_edited, t.upvotes, t.downvotes,
         (SELECT COUNT(*) FROM comments cm WHERE cm.thread_id = t.id AND cm.is_deleted = 0) AS comment_count,
         t.created_at, t.updated_at,
@@ -174,9 +206,10 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
     if (req.user) {
       query += `,
         (SELECT value FROM votes WHERE target_type = 'thread' AND target_id = t.id AND user_id = ?) as user_vote,
-        (SELECT role FROM community_members WHERE community_id = t.community_id AND user_id = ?) as user_community_role
+        (SELECT role FROM community_members WHERE community_id = t.community_id AND user_id = ?) as user_community_role,
+        (SELECT 1 FROM user_follows WHERE follower_id = ? AND following_id = t.author_id) as is_followed
       `;
-      params.unshift(req.user.id, req.user.id);
+      params.unshift(req.user.id, req.user.id, req.user.id);
     }
 
     query += `
@@ -574,4 +607,3 @@ router.post('/:id/vote', authenticate, async (req, res, next) => {
 });
 
 module.exports = router;
-

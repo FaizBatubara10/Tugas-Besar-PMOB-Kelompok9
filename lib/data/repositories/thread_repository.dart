@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'package:characters/characters.dart';
 
+import 'package:unand_space/data/repositories/follow_store.dart';
 import 'package:unand_space/models/attachments.dart';
+import 'package:unand_space/models/public_profile.dart';
 import 'package:unand_space/models/thread_comment.dart';
 import 'package:unand_space/models/thread_post.dart';
 import 'package:unand_space/models/user_profile.dart';
@@ -42,6 +44,7 @@ class ThreadRepository {
     _threadVotes.clear();
     _commentVotes.clear();
     _commentIdSequence = 0;
+    FollowStore.instance.reset();
   }
 
   List<ThreadPost> get threads => List.unmodifiable(
@@ -65,15 +68,29 @@ class ThreadRepository {
           .where((comment) => !comment.isDeleted)
           .length;
 
+  /// [communityId]: 'umum' = hanya utas umum (tanpa komunitas); id komunitas
+  /// = hanya komunitas itu; null = semua. [feed]: 'for_you' = utas dari
+  /// pengguna yang diikuti (dikombinasikan dengan filter di atas).
   Future<List<ThreadPost>> fetchThreads({
     int offset = 0,
     int limit = 10,
+    String? communityId,
+    String? feed,
+    bool mine = false,
+    bool liked = false,
   }) async {
     try {
       final page = (offset ~/ limit) + 1;
       final res = await ApiService.instance.get(
         '/threads',
-        queryParams: {'page': '$page', 'limit': '$limit'},
+        queryParams: {
+          'page': '$page',
+          'limit': '$limit',
+          'community_id': ?communityId,
+          'feed': ?feed,
+          if (mine) 'mine': '1',
+          if (liked) 'liked': '1',
+        },
       );
       if (res is! List) {
         throw const ThreadException('Respons daftar utas dari server tidak valid.');
@@ -97,14 +114,137 @@ class ThreadRepository {
     }
   }
 
+  /// Semua utas milik pengguna yang sedang login (umum maupun komunitas),
+  /// diambil dari server halaman demi halaman. Dipakai halaman Profil supaya
+  /// tidak bergantung pada cache Beranda yang hanya berisi utas umum.
+  Future<List<ThreadPost>> fetchMyThreads() async {
+    const pageSize = 20; // batas maksimum limit di server
+    const maxPages = 10;
+    final all = <ThreadPost>[];
+    for (var page = 0; page < maxPages; page++) {
+      final batch = await fetchThreads(
+        offset: page * pageSize,
+        limit: pageSize,
+        mine: true,
+      );
+      all.addAll(batch);
+      if (batch.length < pageSize) break;
+    }
+    return all;
+  }
+
+  /// Username publik dari respons server. Dikosongkan untuk konten anonim
+  /// supaya identitas penulis tidak pernah sampai ke tampilan.
+  String? _publicUsername(Map<String, dynamic> m, {required bool anonymous}) {
+    if (anonymous) return null;
+    final raw = m['author_username']?.toString().trim() ?? '';
+    return raw.isEmpty ? null : raw;
+  }
+
+  /// Semua utas yang di-upvote pengguna yang sedang login (tab Favorit),
+  /// umum maupun komunitas, diambil dari server halaman demi halaman.
+  Future<List<ThreadPost>> fetchLikedThreads() async {
+    const pageSize = 20; // batas maksimum limit di server
+    const maxPages = 10;
+    final all = <ThreadPost>[];
+    for (var page = 0; page < maxPages; page++) {
+      final batch = await fetchThreads(
+        offset: page * pageSize,
+        limit: pageSize,
+        liked: true,
+      );
+      all.addAll(batch);
+      if (batch.length < pageSize) break;
+    }
+    return all;
+  }
+
+  /// Profil publik satu pengguna berdasarkan username.
+  Future<PublicProfile> fetchPublicProfile(String username) async {
+    try {
+      final res = await ApiService.instance
+          .get('/users/by-username/${Uri.encodeComponent(username)}');
+      if (res is! Map) {
+        throw const ThreadException('Respons profil dari server tidak valid.');
+      }
+      return PublicProfile.fromMap(Map<String, dynamic>.from(res));
+    } on ApiException catch (e) {
+      debugPrint('fetchPublicProfile GAGAL: ${e.message}');
+      throw ThreadException(e.message);
+    }
+  }
+
+  /// Mengikuti pengguna ([userId] = id pengguna, bukan username).
+  Future<void> followUser(String userId) async {
+    try {
+      await ApiService.instance.post('/follows/users/$userId');
+    } on ApiException catch (e) {
+      debugPrint('followUser GAGAL: ${e.message}');
+      throw ThreadException(e.message);
+    }
+  }
+
+  /// Berhenti mengikuti pengguna.
+  Future<void> unfollowUser(String userId) async {
+    try {
+      await ApiService.instance.delete('/follows/users/$userId');
+    } on ApiException catch (e) {
+      debugPrint('unfollowUser GAGAL: ${e.message}');
+      throw ThreadException(e.message);
+    }
+  }
+
+  /// Utas publik milik satu pengguna (untuk halaman profil orang lain).
+  /// Utas anonim tidak pernah dikirim server. Hasilnya TIDAK dimasukkan ke
+  /// cache [threads], supaya Beranda tidak ikut terisi utas orang lain;
+  /// panggil [upsertThread] saat salah satu utasnya dibuka.
+  Future<List<ThreadPost>> fetchThreadsByAuthor(
+    String username, {
+    int page = 1,
+    int limit = 20,
+  }) async {
+    try {
+      final res = await ApiService.instance.get(
+        '/threads',
+        queryParams: {
+          'page': '$page',
+          'limit': '$limit',
+          'author': username,
+        },
+      );
+      if (res is! List) {
+        throw const ThreadException('Respons daftar utas dari server tidak valid.');
+      }
+      return res
+          .map((item) => _threadFromMap(Map<String, dynamic>.from(item)))
+          .toList();
+    } on ApiException catch (e) {
+      debugPrint('fetchThreadsByAuthor GAGAL: ${e.message}');
+      throw ThreadException(e.message);
+    }
+  }
+
   ThreadPost _threadFromMap(Map<String, dynamic> m) {
+    final anonymous = m['is_anonymous'] == 1 || m['is_anonymous'] == true;
+    final rawAuthorId = m['author_id']?.toString();
+    final authorId = (anonymous || rawAuthorId == null || rawAuthorId.isEmpty)
+        ? null
+        : rawAuthorId;
+    if (authorId != null && m.containsKey('is_followed')) {
+      FollowStore.instance.seed(
+        authorId,
+        m['is_followed'] == 1 || m['is_followed'] == true,
+      );
+    }
     return ThreadPost(
       id: m['id'].toString(),
       title: m['title'] ?? '',
       content: m['content'] ?? '',
       authorName: m['author_name'] ?? 'Mahasiswa',
+      authorUsername: _publicUsername(m, anonymous: anonymous),
+      authorId: authorId,
       authorBadge: 'Anggota',
-      isAnonymous: m['is_anonymous'] == 1 || m['is_anonymous'] == true,
+      isAnonymous: anonymous,
       community: m['community_name'] ?? 'Umum',
       upvotes: int.tryParse(m['upvotes']?.toString() ?? '0') ?? 0,
       upvoteCount: int.tryParse(m['upvotes']?.toString() ?? '0') ?? 0,
@@ -343,10 +483,12 @@ class ThreadRepository {
     int n(Object? v) => int.tryParse(v?.toString() ?? '0') ?? 0;
     final up = n(m['upvotes']);
     final down = n(m['downvotes']);
+    final anonymous = m['is_anonymous'] == 1 || m['is_anonymous'] == true;
     return ThreadComment(
       id: m['id'].toString(),
       threadId: threadId,
       authorName: m['author_name'] ?? 'Mahasiswa',
+      authorUsername: _publicUsername(m, anonymous: anonymous),
       authorBadge: 'Anggota',
       content: m['display_content'] ?? m['content'] ?? '',
       parentId: m['parent_id']?.toString(),

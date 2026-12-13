@@ -10,6 +10,7 @@ import 'package:unand_space/presentation/screens/login_page.dart';
 import 'package:unand_space/presentation/screens/main_shell.dart';
 import 'package:unand_space/presentation/screens/my_reports_screen.dart';
 import 'package:unand_space/presentation/screens/not_found_screen.dart';
+import 'package:unand_space/presentation/screens/user_profile_screen.dart';
 
 class AppRoutes {
   AppRoutes._();
@@ -23,6 +24,9 @@ class AppRoutes {
   static const String catatanForm = '/catatan-form';
   static const String notification = '/notifikasi';
   static const String myReports = '/laporan-saya';
+
+  /// Profil publik pengguna lain. Argument WAJIB String (username).
+  static const String userProfile = '/user-profile';
 
   /// Transisi antar tab utama (Beranda, Komunitas, Notifikasi, Profil):
   /// Menggunakan latar solid (opaque) agar halaman lama TIDAK menembus
@@ -131,6 +135,15 @@ class AppRoutes {
           page: const MyReportsScreen(),
           settings: settings,
         );
+      case userProfile:
+        final username = settings.arguments;
+        if (username is String && username.trim().isNotEmpty) {
+          return _slideRoute<void>(
+            page: UserProfileScreen(username: username.trim()),
+            settings: settings,
+          );
+        }
+        return null; // data kosong -> onUnknownRoute
       case profile:
         final args = settings.arguments;
         final user = args is UserProfile ? args : UserProfile.current;

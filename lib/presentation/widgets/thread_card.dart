@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:unand_space/models/report_target.dart';
 import 'package:unand_space/models/thread_post.dart';
 import 'package:unand_space/models/user_profile.dart';
+import 'package:unand_space/config/routing/app_routes.dart';
 import 'package:unand_space/core/theme/app_theme.dart';
 import 'package:unand_space/core/utils/share_link.dart';
 import 'package:unand_space/presentation/viewmodels/hidden_content_view_model.dart';
@@ -21,6 +22,13 @@ class ThreadCard extends StatelessWidget {
   final VoidCallback? onDelete;
   final bool isDetail;
 
+  /// false -> tombol "+ Ikuti" tidak ditampilkan (mis. di halaman profil).
+  final bool showFollowButton;
+
+  /// false -> avatar/nama penulis tidak membuka profil (mis. di halaman
+  /// profil penulis itu sendiri).
+  final bool openAuthorOnTap;
+
   /// Tampilan kartu mengambang (dipakai di beranda).
   final bool floating;
 
@@ -35,19 +43,32 @@ class ThreadCard extends StatelessWidget {
     this.onEdit,
     this.onDelete,
     this.isDetail = false,
+    this.showFollowButton = true,
+    this.openAuthorOnTap = true,
     this.floating = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final anon = thread.isAnonymous;
+    // Penulis anonim, akun sendiri, atau data tanpa username: tidak bisa diketuk.
+    final profileUsername = (!anon && !isOwnPost && openAuthorOnTap)
+        ? thread.authorUsername
+        : null;
+    void openProfile() => Navigator.pushNamed(
+          context,
+          AppRoutes.userProfile,
+          arguments: profileUsername,
+        );
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Baris Atas: Foto Profil & Info Pengguna
         Row(
           children: [
-            CircleAvatar(
+            GestureDetector(
+              onTap: profileUsername == null ? null : openProfile,
+              child: CircleAvatar(
               radius: 18,
               backgroundColor:
                   anon ? context.adaptiveSurfaceVariant : context.adaptiveAvatarBg,
@@ -66,11 +87,15 @@ class ThreadCard extends StatelessWidget {
                       ),
                     ),
             ),
+            ),
             const SizedBox(width: 10),
             // FIX: Expanded supaya kolom ini hanya memakai sisa lebar
             // (menggantikan Spacer yang sebelumnya menyebabkan overflow).
             Expanded(
-              child: Column(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: profileUsername == null ? null : openProfile,
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -109,9 +134,10 @@ class ThreadCard extends StatelessWidget {
                   ),
                 ],
               ),
+              ),
             ),
             const SizedBox(width: 8),
-            if (!isOwnPost && !anon)
+            if (!isOwnPost && !anon && showFollowButton)
               OutlinedButton(
                 onPressed: onToggleFollow,
                 style: OutlinedButton.styleFrom(

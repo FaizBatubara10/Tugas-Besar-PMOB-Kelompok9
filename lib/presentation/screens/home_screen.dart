@@ -112,14 +112,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (!mounted || newThread == null) return;
 
+    // Beranda hanya berisi utas umum; utas komunitas tampil di halaman
+    // komunitasnya. Muat ulang dari server (bukan menyisipkan lokal).
     _viewModel.onThreadCreated();
 
-    // Gulir ke atas agar utas baru langsung terlihat
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) _scrollController.jumpTo(0);
-    });
-
     AppSnackbar.showSuccess(context, 'Postingan berhasil dibuat!');
+
+    // Setelah membuat utas, buka halaman detailnya (sesuai PRD).
+    _openThreadDetails(newThread);
   }
 
   void _openThreadDetails(ThreadPost thread) {
@@ -131,8 +131,8 @@ class _HomeScreenState extends State<HomeScreen> {
           thread: thread,
           currentUser: widget.currentUser,
           isOwnPost: isOwnPost,
-          isFollowed: _viewModel.followed.contains(thread.authorName),
-          onToggleFollow: () => _viewModel.toggleFollow(thread.authorName),
+          isFollowed: _viewModel.isFollowing(thread),
+          onToggleFollow: () => _viewModel.toggleFollow(thread),
         ),
       ),
     ).then((_) {
@@ -512,16 +512,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildFilterChips() {
     const labels = {
       FeedFilter.terbaru: 'Terbaru',
-      FeedFilter.semuaKomunitas: 'Semua Komunitas',
       FeedFilter.terpopuler: 'Terpopuler',
       FeedFilter.belumTerjawab: 'Belum Terjawab',
     };
     const icons = {
       FeedFilter.terbaru: Icons.schedule,
-      FeedFilter.semuaKomunitas: Icons.groups_outlined,
       FeedFilter.terpopuler: Icons.local_fire_department_outlined,
       FeedFilter.belumTerjawab: Icons.help_outline,
     };
+    final filters = labels.keys.toList();
     return SizedBox(
       height: 52,
       child: ListView.separated(
@@ -530,7 +529,7 @@ class _HomeScreenState extends State<HomeScreen> {
         itemCount: labels.length,
         separatorBuilder: (context, index) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
-          final filter = FeedFilter.values[index];
+          final filter = filters[index];
           final selected = _viewModel.filter == filter;
           final fg = selected
               ? context.adaptiveOnPrimary
@@ -631,10 +630,17 @@ class _HomeScreenState extends State<HomeScreen> {
             final isOwnPost = t.authorName == widget.currentUser.name;
             return ThreadCard(
               thread: t,
-              floating: true,
+              floating: false,
               isOwnPost: isOwnPost,
-              isFollowed: _viewModel.followed.contains(t.authorName),
-              onToggleFollow: () => _viewModel.toggleFollow(t.authorName),
+              isFollowed: _viewModel.isFollowing(t),
+              onToggleFollow: () async {
+                final callbackContext = context;
+                final error = await _viewModel.toggleFollow(t);
+                if (!callbackContext.mounted) return;
+                if (error != null) {
+                  AppSnackbar.showError(callbackContext, error);
+                }
+              },
               onOpenDetails: () => _openThreadDetails(t),
               onEdit: isOwnPost ? () => _editThread(t) : null,
               onDelete: isOwnPost ? () => _deleteThread(t) : null,

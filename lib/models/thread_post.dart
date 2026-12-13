@@ -14,6 +14,12 @@ class ThreadPost {
   final List<String> topics;
 
   final String authorName;
+
+  /// Username publik penulis (null untuk data lama/seed atau utas anonim).
+  final String? authorUsername;
+
+  /// Id penulis (null untuk utas anonim). Dipakai untuk fitur ikuti.
+  final String? authorId;
   final String authorBadge;
   final bool isAnonymous;
   final String community;
@@ -50,6 +56,8 @@ class ThreadPost {
     required this.content,
     this.topics = const [],
     required this.authorName,
+    this.authorUsername,
+    this.authorId,
     required this.authorBadge,
     required this.isAnonymous,
     this.community = 'Umum',
@@ -117,6 +125,8 @@ class ThreadPost {
       content: content ?? this.content,
       topics: topics ?? this.topics,
       authorName: authorName,
+      authorUsername: authorUsername,
+      authorId: authorId,
       authorBadge: authorBadge,
       isAnonymous: isAnonymous ?? this.isAnonymous,
       community: community ?? this.community,
