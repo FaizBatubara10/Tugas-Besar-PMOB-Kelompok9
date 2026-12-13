@@ -277,33 +277,6 @@ class ThreadCard extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: anon
-                                        ? context.adaptiveSurfaceVariant
-                                        : context.adaptivePrimaryContainer,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    anon
-                                        ? 'Anonim'
-                                        : (thread.authorBadge.isEmpty
-                                              ? 'Anggota'
-                                              : thread.authorBadge),
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: anon
-                                          ? context.adaptiveTextSecondary
-                                          : context.adaptivePrimary,
-                                    ),
-                                  ),
-                                ),
                               ],
                             ),
                             const SizedBox(height: 2),
