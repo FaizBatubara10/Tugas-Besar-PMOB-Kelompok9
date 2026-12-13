@@ -55,5 +55,6 @@ app.*.map.json
 backend/.env
 backend/node_modules/
 backend/uploads/
+backend/firebase-service-account.json
 *.bak
 *.bak2

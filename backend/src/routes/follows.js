@@ -3,6 +3,7 @@ const router = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../database/db');
 const { authenticate } = require('../middleware/auth');
+const { sendPushToUser } = require('../utils/fcm');
 
 // All routes require authentication
 router.use(authenticate);
@@ -64,6 +65,14 @@ router.post('/users/:id', async (req, res, next) => {
         followerId,
       ],
     );
+
+    await sendPushToUser(pool, followingId, {
+      title: 'Pengikut Baru',
+      body: `${followerUsername} mulai mengikuti Anda.`,
+      notificationId: notifId,
+      targetType: 'user',
+      targetId: followerId,
+    });
 
     res.status(201).json({
       success: true,

@@ -21,6 +21,16 @@ async function createNotification(
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [id, userId, type, title, message, actorId, targetType, targetId],
   );
+  return {
+    id,
+    userId,
+    type,
+    title,
+    message,
+    actorId,
+    targetType,
+    targetId,
+  };
 }
 
 async function notifyOnce(
@@ -35,7 +45,7 @@ async function notifyOnce(
     [userId, type, actorId, targetType, targetId],
   );
   if (existing.length > 0) return;
-  await createNotification(db, {
+  return createNotification(db, {
     userId,
     type,
     title,

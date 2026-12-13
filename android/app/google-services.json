@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "75926476302",
+    "project_id": "unandspace-notifications",
+    "storage_bucket": "unandspace-notifications.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:75926476302:android:d17a9ad3f64f1d88f6ce5f",
+        "android_client_info": {
+          "package_name": "com.example.UnandSpace"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBFP3w1CCD3zoeENPVjdVhdbQJyx6FYT2g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
