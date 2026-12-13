@@ -174,6 +174,34 @@ router.put('/me/password', async (req, res, next) => {
   }
 });
 
+// ─── GET /search?q=... ──────────────────────────────────────────────
+// HARUS di atas '/:id', kalau tidak 'search' dianggap sebagai id.
+router.get('/search', async (req, res, next) => {
+  console.log('SEARCH HIT', req.query);
+  try {
+    const q = String(req.query.q || '').trim();
+    if (q.length < 2) {
+      return res.json({ success: true, data: [] });
+    }
+
+    // Escape karakter wildcard LIKE agar input '%' atau '_' tidak diperlakukan sebagai pola
+    const safe = q.replace(/[\\%_]/g, '\\$&');
+
+    const [rows] = await pool.query(
+      `SELECT id, full_name
+       FROM users
+       WHERE full_name LIKE CONCAT('%', ?, '%')
+       ORDER BY (full_name LIKE CONCAT(?, '%')) DESC, full_name
+       LIMIT 10`,
+      [safe, safe],
+    );
+
+    res.json({ success: true, data: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ─── GET /:id ───────────────────────────────────────────────────────
 router.get('/:id', async (req, res, next) => {
   try {
