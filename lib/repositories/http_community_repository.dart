@@ -109,7 +109,9 @@ class HttpCommunityRepository implements CommunityRepository {
       memberCount: int.tryParse(m['member_count']?.toString() ?? '1') ?? 1,
       myRole: resolvedRole,
       isJoinedByDefault: isJoinedInDb,
-      createdAt: m['created_at'] != null ? DateTime.tryParse(m['created_at'].toString()) : null,
+      createdAt: m['created_at'] != null
+          ? DateTime.tryParse(m['created_at'].toString())
+          : null,
     );
   }
 
@@ -118,7 +120,9 @@ class HttpCommunityRepository implements CommunityRepository {
     try {
       final res = await _api.get('/communities');
       if (res is List) {
-        return res.map((item) => _fromMap(Map<String, dynamic>.from(item))).toList();
+        return res
+            .map((item) => _fromMap(Map<String, dynamic>.from(item)))
+            .toList();
       }
       throw const RepositoryException('Respons server tidak valid.');
     } catch (e) {
@@ -131,9 +135,11 @@ class HttpCommunityRepository implements CommunityRepository {
     try {
       final res = await _api.get('/communities', queryParams: {'q': name});
       if (res is List) {
-        return res.any((c) =>
-            c['id'].toString() != excludeId &&
-            c['name'].toString().toLowerCase() == name.trim().toLowerCase());
+        return res.any(
+          (c) =>
+              c['id'].toString() != excludeId &&
+              c['name'].toString().toLowerCase() == name.trim().toLowerCase(),
+        );
       }
       throw const RepositoryException('Respons server tidak valid.');
     } catch (e) {
@@ -144,15 +150,18 @@ class HttpCommunityRepository implements CommunityRepository {
   @override
   Future<Community> create(CommunityDraft draft) async {
     try {
-      final res = await _api.post('/communities', body: {
-        'name': draft.name,
-        'description': draft.description,
-        'category': _categoryToApi(draft.category),
-        'is_public': draft.isPublic,
-        'rules': draft.rules,
-        'icon_url': draft.iconPath,
-        'cover_url': draft.coverPath,
-      });
+      final res = await _api.post(
+        '/communities',
+        body: {
+          'name': draft.name,
+          'description': draft.description,
+          'category': _categoryToApi(draft.category),
+          'is_public': draft.isPublic,
+          'rules': draft.rules,
+          'icon_url': draft.iconPath,
+          'cover_url': draft.coverPath,
+        },
+      );
       return _fromMap(
         Map<String, dynamic>.from(res),
         defaultRole: CommunityRole.creator,
@@ -165,15 +174,18 @@ class HttpCommunityRepository implements CommunityRepository {
   @override
   Future<Community> update(String id, CommunityDraft draft) async {
     try {
-      final res = await _api.put('/communities/$id', body: {
-        'name': draft.name,
-        'description': draft.description,
-        'category': _categoryToApi(draft.category),
-        'is_public': draft.isPublic,
-        'rules': draft.rules,
-        'icon_url': draft.iconPath,
-        'cover_url': draft.coverPath,
-      });
+      final res = await _api.put(
+        '/communities/$id',
+        body: {
+          'name': draft.name,
+          'description': draft.description,
+          'category': _categoryToApi(draft.category),
+          'is_public': draft.isPublic,
+          'rules': draft.rules,
+          'icon_url': draft.iconPath,
+          'cover_url': draft.coverPath,
+        },
+      );
       return _fromMap(
         Map<String, dynamic>.from(res),
         defaultRole: CommunityRole.creator,
@@ -215,7 +227,10 @@ class HttpCommunityRepository implements CommunityRepository {
           final map = Map<String, dynamic>.from(m);
           return Moderator(
             id: map['id'].toString(),
-            name: map['full_name']?.toString() ?? map['username']?.toString() ?? '',
+            name:
+                map['full_name']?.toString() ??
+                map['username']?.toString() ??
+                '',
             isCreator: map['role'] == 'creator',
           );
         }).toList();
@@ -226,51 +241,47 @@ class HttpCommunityRepository implements CommunityRepository {
     }
   }
 
-  /// Memetakan input nama/username/email ke user_id database jika server backend
-  /// belum di-restart dan masih mengharapkan user_id langsung.
-  String _resolveKnownUserId(String raw) {
-    final q = raw.trim().toLowerCase();
-    const knownUsers = <String, List<String>>{
-      'u-faiz-001': ['faiz', 'faizbatubara', 'faiz@student.unand.ac.id', 'ahmad faiz batubara'],
-      'u-dea-002': ['dea', 'deaarlia', 'dea@student.unand.ac.id', 'dea arlia'],
-      'u-syifa-003': ['syifa', 'syifakhalishah', 'syifa@student.unand.ac.id', 'syifa khalishah nugroho'],
-      'u-delvara-004': ['delvara', 'delvararenjana', 'delvara@student.unand.ac.id', 'delvara renjana'],
-      'u-rafly-005': ['rafly', 'raflypratama', 'rafly@student.unand.ac.id', 'rafly pratama'],
-      'u-annisa-006': ['annisa', 'annisaputri', 'annisa@student.unand.ac.id', 'annisa putri'],
-      'u-rafi-007': ['rafi', 'rafikurniawan', 'rafi@student.unand.ac.id', 'rafi kurniawan'],
-      'u-aisyah-008': ['aisyah', 'aisyahputri', 'aisyah@student.unand.ac.id', 'aisyah putri'],
-    };
-    for (final entry in knownUsers.entries) {
-      if (entry.key == q || entry.value.any((alias) => alias == q || alias.contains(q))) {
-        return entry.key;
+  /// Mencari pengguna dari tabel users berdasarkan full_name.
+  @override
+  Future<List<UserSuggestion>> searchUsers(String query) async {
+    try {
+      final res = await _api.get('/users/search', queryParams: {'q': query});
+      if (res is List) {
+        return res
+            .map((e) => UserSuggestion.fromMap(Map<String, dynamic>.from(e)))
+            .toList();
       }
+      throw const RepositoryException('Respons server tidak valid.');
+    } catch (e) {
+      _fail('searchUsers', e);
     }
-    return raw.trim();
   }
 
+  /// [userId] adalah id pengguna yang dipilih dari hasil [searchUsers].
   @override
-  Future<Moderator> appointModerator(String communityId, String identifier) async {
+  Future<Moderator> appointModerator(String communityId, String userId) async {
     try {
-      final resolvedId = _resolveKnownUserId(identifier);
       final res = await _api.post(
         '/communities/$communityId/moderators',
-        body: {'user_id': resolvedId},
+        body: {'user_id': userId},
       );
       if (res is Map && (res['full_name'] != null || res['username'] != null)) {
         final map = Map<String, dynamic>.from(res);
         return Moderator(
-          id: (map['id'] ?? resolvedId).toString(),
-          name: (map['full_name'] ?? map['username'] ?? identifier).toString(),
+          id: (map['id'] ?? userId).toString(),
+          name: (map['full_name'] ?? map['username']).toString(),
           isCreator: map['role'] == 'creator',
         );
       }
       final updatedList = await listModerators(communityId);
-      final found = updatedList.where((m) => m.id == resolvedId).toList();
+      final found = updatedList.where((m) => m.id == userId).toList();
       if (found.isNotEmpty) return found.first;
-      return Moderator(id: resolvedId, name: identifier.trim());
+      return Moderator(id: userId, name: 'Moderator baru');
     } catch (e) {
       if (e.toString().contains('foreign key constraint fails')) {
-        throw const RepositoryException('Pengguna tidak ditemukan di database.');
+        throw const RepositoryException(
+          'Pengguna tidak ditemukan di database.',
+        );
       }
       _fail('appointModerator', e);
     }
@@ -288,7 +299,10 @@ class HttpCommunityRepository implements CommunityRepository {
   @override
   Future<List<ThreadPost>> listThreads(String communityId) async {
     try {
-      final res = await _api.get('/threads', queryParams: {'community_id': communityId});
+      final res = await _api.get(
+        '/threads',
+        queryParams: {'community_id': communityId},
+      );
       if (res is List) {
         return res.map((t) {
           final m = Map<String, dynamic>.from(t);
@@ -305,7 +319,10 @@ class HttpCommunityRepository implements CommunityRepository {
             downvoteCount: int.tryParse(m['downvotes']?.toString() ?? '0') ?? 0,
             comments: int.tryParse(m['comment_count']?.toString() ?? '0') ?? 0,
             isPinned: m['is_pinned'] == 1 || m['is_pinned'] == true,
-            createdAt: m['created_at'] != null ? DateTime.tryParse(m['created_at'].toString()) ?? DateTime.now() : DateTime.now(),
+            createdAt: m['created_at'] != null
+                ? DateTime.tryParse(m['created_at'].toString()) ??
+                      DateTime.now()
+                : DateTime.now(),
           );
         }).toList();
       }
@@ -343,7 +360,9 @@ class HttpCommunityRepository implements CommunityRepository {
           return Report(
             id: m['id'].toString(),
             reporterId: m['reporter_name'] ?? 'Pelapor',
-            targetType: m['target_type'] == 'comment' ? ReportTargetType.comment : ReportTargetType.thread,
+            targetType: m['target_type'] == 'comment'
+                ? ReportTargetType.comment
+                : ReportTargetType.thread,
             targetId: m['target_id'].toString(),
             targetExcerpt: m['target_excerpt'] ?? '',
             targetAuthorName: 'Penulis Konten',
@@ -351,10 +370,13 @@ class HttpCommunityRepository implements CommunityRepository {
             status: m['status'] == 'diproses'
                 ? ReportStatus.diproses
                 : m['status'] == 'ditolak'
-                    ? ReportStatus.ditolak
-                    : ReportStatus.menunggu,
+                ? ReportStatus.ditolak
+                : ReportStatus.menunggu,
             description: m['description'],
-            createdAt: m['created_at'] != null ? DateTime.tryParse(m['created_at'].toString()) ?? DateTime.now() : DateTime.now(),
+            createdAt: m['created_at'] != null
+                ? DateTime.tryParse(m['created_at'].toString()) ??
+                      DateTime.now()
+                : DateTime.now(),
           );
         }).toList();
       }
@@ -374,7 +396,10 @@ class HttpCommunityRepository implements CommunityRepository {
   }
 
   @override
-  Future<void> deleteReportedContent(String communityId, String reportId) async {
+  Future<void> deleteReportedContent(
+    String communityId,
+    String reportId,
+  ) async {
     try {
       await _api.put('/reports/$reportId/process');
     } catch (e) {
@@ -382,4 +407,3 @@ class HttpCommunityRepository implements CommunityRepository {
     }
   }
 }
-
