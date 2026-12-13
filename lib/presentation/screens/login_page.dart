@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -29,20 +28,19 @@ class _UnandspaceCampusAuthenticationState
     BuildContext context,
     IconData icon, {
     Widget? suffix,
-  }) =>
-      InputDecoration(
-        filled: true,
-        fillColor: context.isDarkMode
-            ? AppColors.darkSurfaceVariant
-            : const Color(0xFFF2F4F6),
-        prefixIcon: Icon(icon, size: 20),
-        suffixIcon: suffix,
-        contentPadding: const EdgeInsets.symmetric(vertical: 15),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-      );
+  }) => InputDecoration(
+    filled: true,
+    fillColor: context.isDarkMode
+        ? AppColors.darkSurfaceVariant
+        : const Color(0xFFF2F4F6),
+    prefixIcon: Icon(icon, size: 20),
+    suffixIcon: suffix,
+    contentPadding: const EdgeInsets.symmetric(vertical: 15),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide.none,
+    ),
+  );
 
   /// Login ke backend (POST /auth/login). Token disimpan di ApiService
   /// supaya semua request berikutnya membawa header Authorization.
@@ -63,17 +61,16 @@ class _UnandspaceCampusAuthenticationState
       );
       final data = Map<String, dynamic>.from(res as Map);
       ApiService.instance.setToken(data['token'].toString());
-      UserProfile.current =
-          UserProfile.fromApi(Map<String, dynamic>.from(data['user'] as Map));
+      UserProfile.current = UserProfile.fromApi(
+        Map<String, dynamic>.from(data['user'] as Map),
+      );
       if (!mounted) return;
       // Muat notifikasi milik user yang baru login.
       try {
         context.read<NotificationViewModel>().refresh();
       } catch (_) {}
-      Navigator.of(context).pushNamedAndRemoveUntil<void>(
-        AppRoutes.home,
-        (_) => false,
-      );
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil<void>(AppRoutes.home, (_) => false);
     } catch (e) {
       if (!mounted) return;
       _showError(e.toString());
@@ -97,9 +94,8 @@ class _UnandspaceCampusAuthenticationState
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme.apply(
-      fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
-    );
+    final text = Theme.of(context).textTheme
+        .apply(fontFamily: GoogleFonts.plusJakartaSans().fontFamily);
     final green = context.adaptivePrimary;
     final isDark = context.isDarkMode;
 
@@ -111,25 +107,31 @@ class _UnandspaceCampusAuthenticationState
         child: Stack(
           children: [
             Positioned(
-              right: -100, top: -96,
+              right: -100,
+              top: -96,
               child: Container(
-                width: 288, height: 288,
+                width: 288,
+                height: 288,
                 decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isDark
-                        ? const Color(0x1A4CAF50)
-                        : const Color(0x33ADEDD3)),
+                  shape: BoxShape.circle,
+                  color: isDark
+                      ? const Color(0x1A4CAF50)
+                      : const Color(0x33ADEDD3),
+                ),
               ),
             ),
             Positioned(
-              left: -80, bottom: -60,
+              left: -80,
+              bottom: -60,
               child: Container(
-                width: 320, height: 320,
+                width: 320,
+                height: 320,
                 decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isDark
-                        ? const Color(0x1A66BB6A)
-                        : const Color(0x3F85F8C4)),
+                  shape: BoxShape.circle,
+                  color: isDark
+                      ? const Color(0x1A66BB6A)
+                      : const Color(0x3F85F8C4),
+                ),
               ),
             ),
             SingleChildScrollView(
@@ -146,19 +148,25 @@ class _UnandspaceCampusAuthenticationState
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text('Selamat Datang di\nUnandSpace',
-                      textAlign: TextAlign.center,
-                      style: text.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    'Selamat Datang di\nUnandSpace',
+                    textAlign: TextAlign.center,
+                    style: text.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(height: 4),
-                  Text('Masuk dengan akun email kampus Unand',
-                      style: text.bodySmall),
+                  Text(
+                    'Masuk dengan akun email kampus Unand',
+                    style: text.bodySmall,
+                  ),
                   const SizedBox(height: 24),
                   Card(
                     elevation: isDark ? 4 : 1,
                     color: context.adaptiveSurface,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16)),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Column(
@@ -173,17 +181,23 @@ class _UnandspaceCampusAuthenticationState
                             enableSuggestions: false,
                             textCapitalization: TextCapitalization.none,
                             autofillHints: const [AutofillHints.email],
-                            decoration: _decoration(context, Icons.mail_outline),
+                            decoration: _decoration(
+                              context,
+                              Icons.mail_outline,
+                            ),
                           ),
                           const SizedBox(height: 16),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text('Kata Sandi', style: text.labelMedium),
-                              Text('Lupa kata sandi?',
-                                  style: text.labelSmall?.copyWith(
-                                      color: green,
-                                      fontWeight: FontWeight.w700)),
+                              Text(
+                                'Lupa kata sandi?',
+                                style: text.labelSmall?.copyWith(
+                                  color: green,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 6),
@@ -200,24 +214,28 @@ class _UnandspaceCampusAuthenticationState
                               context,
                               Icons.lock_outline,
                               suffix: IconButton(
-                                icon: Icon(_obscure
-                                    ? Icons.visibility_off
-                                    : Icons.visibility),
+                                icon: Icon(
+                                  _obscure
+                                      ? Icons.visibility_off
+                                      : Icons.visibility,
+                                ),
                                 onPressed: () =>
                                     setState(() => _obscure = !_obscure),
                               ),
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Row(children: [
-                            Checkbox(
-                              value: _remember,
-                              activeColor: green,
-                              onChanged: (v) =>
-                                  setState(() => _remember = v ?? false),
-                            ),
-                            Text('Ingat saya', style: text.bodySmall),
-                          ]),
+                          Row(
+                            children: [
+                              Checkbox(
+                                value: _remember,
+                                activeColor: green,
+                                onChanged: (v) =>
+                                    setState(() => _remember = v ?? false),
+                              ),
+                              Text('Ingat saya', style: text.bodySmall),
+                            ],
+                          ),
                           const SizedBox(height: 8),
                           SizedBox(
                             width: double.infinity,
@@ -227,7 +245,8 @@ class _UnandspaceCampusAuthenticationState
                                 backgroundColor: green,
                                 foregroundColor: context.adaptiveOnPrimary,
                                 shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12)),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                               onPressed: _loading ? null : _login,
                               label: Text(_loading ? 'Memproses...' : 'Masuk'),
@@ -237,15 +256,18 @@ class _UnandspaceCampusAuthenticationState
                           ),
                           const SizedBox(height: 16),
                           Center(
-                            child: Text.rich(TextSpan(
-                              text: 'Belum punya akun? ',
-                              style: text.bodySmall,
-                              children: [
-                                TextSpan(
+                            child: Text.rich(
+                              TextSpan(
+                                text: 'Belum punya akun? ',
+                                style: text.bodySmall,
+                                children: [
+                                  TextSpan(
                                     text: 'Daftar',
-                                    style: TextStyle(color: green)),
-                              ],
-                            )),
+                                    style: TextStyle(color: green),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ],
                       ),

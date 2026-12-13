@@ -48,15 +48,22 @@ class HttpReportRepository implements ReportRepository {
     String? description,
   }) async {
     try {
-      final res = await _api.post('/reports', body: {
-        'target_type': target.type == ReportTargetType.comment ? 'comment' : 'thread',
-        'target_id': target.id,
-        'reason': _reasonToApi(reason),
-        'description': description,
-      });
+      final res = await _api.post(
+        '/reports',
+        body: {
+          'target_type': target.type == ReportTargetType.comment
+              ? 'comment'
+              : 'thread',
+          'target_id': target.id,
+          'reason': _reasonToApi(reason),
+          'description': description,
+        },
+      );
 
       return Report(
-        id: res is Map && res['report_id'] != null ? res['report_id'].toString() : DateTime.now().millisecondsSinceEpoch.toString(),
+        id: res is Map && res['report_id'] != null
+            ? res['report_id'].toString()
+            : DateTime.now().millisecondsSinceEpoch.toString(),
         reporterId: 'saya',
         targetType: target.type,
         targetId: target.id,
@@ -90,7 +97,9 @@ class HttpReportRepository implements ReportRepository {
           return Report(
             id: m['id'].toString(),
             reporterId: 'saya',
-            targetType: m['target_type'] == 'comment' ? ReportTargetType.comment : ReportTargetType.thread,
+            targetType: m['target_type'] == 'comment'
+                ? ReportTargetType.comment
+                : ReportTargetType.thread,
             targetId: m['target_id'].toString(),
             targetExcerpt: m['target_excerpt'] ?? '',
             targetAuthorName: 'Penulis Konten',
@@ -98,11 +107,14 @@ class HttpReportRepository implements ReportRepository {
             reason: _parseReason(m['reason']?.toString()),
             description: m['description'],
             status: _parseStatus(m['status']?.toString()),
-            createdAt: m['created_at'] != null ? DateTime.tryParse(m['created_at'].toString()) ?? DateTime.now() : DateTime.now(),
+            createdAt: m['created_at'] != null
+                ? DateTime.tryParse(m['created_at'].toString()) ??
+                      DateTime.now()
+                : DateTime.now(),
           );
         }).toList();
       }
-      return _fallback.getMyReports();
+      return await _fallback.getMyReports();
     } catch (_) {
       return _fallback.getMyReports();
     }

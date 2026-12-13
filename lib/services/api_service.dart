@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
 import 'package:http/http.dart' as http;
 
@@ -76,32 +77,49 @@ class ApiService {
   static final ApiService instance = ApiService._();
 
   String? _token;
+  http.Client? _clientForTesting;
 
   void setToken(String? token) {
     _token = token;
   }
 
+  void setClientForTesting(http.Client? client) {
+    _clientForTesting = client;
+  }
+
   String? get token => _token;
 
   Map<String, String> get _headers => {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (_token != null) 'Authorization': 'Bearer $_token',
-      };
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    if (_token != null) 'Authorization': 'Bearer $_token',
+  };
 
   Future<dynamic> get(String endpoint, {Map<String, String>? queryParams}) {
-    return _request('GET', endpoint,
-        queryParams: queryParams, timeout: const Duration(seconds: 5));
+    return _request(
+      'GET',
+      endpoint,
+      queryParams: queryParams,
+      timeout: const Duration(seconds: 5),
+    );
   }
 
   Future<dynamic> post(String endpoint, {Map<String, dynamic>? body}) {
-    return _request('POST', endpoint,
-        body: body, timeout: const Duration(seconds: 8));
+    return _request(
+      'POST',
+      endpoint,
+      body: body,
+      timeout: const Duration(seconds: 8),
+    );
   }
 
   Future<dynamic> put(String endpoint, {Map<String, dynamic>? body}) {
-    return _request('PUT', endpoint,
-        body: body, timeout: const Duration(seconds: 8));
+    return _request(
+      'PUT',
+      endpoint,
+      body: body,
+      timeout: const Duration(seconds: 8),
+    );
   }
 
   Future<dynamic> delete(String endpoint) {
@@ -123,42 +141,65 @@ class ApiService {
       final uri = Uri.parse('$candidateBase$endpoint')
           .replace(queryParameters: queryParams);
       final sw = Stopwatch()..start();
-      final perAttemptTimeout =
-          candidates.length > 1 ? const Duration(milliseconds: 2500) : timeout;
+      final perAttemptTimeout = candidates.length > 1
+          ? const Duration(milliseconds: 2500)
+          : timeout;
 
       try {
         http.Response response;
         switch (method) {
           case 'POST':
-            response = await http
-                .post(uri, headers: _headers, body: jsonEncode(body ?? {}))
-                .timeout(perAttemptTimeout);
+            response =
+                await (_clientForTesting?.post(
+                          uri,
+                          headers: _headers,
+                          body: jsonEncode(body ?? {}),
+                        ) ??
+                        http.post(
+                          uri,
+                          headers: _headers,
+                          body: jsonEncode(body ?? {}),
+                        ))
+                    .timeout(perAttemptTimeout);
             break;
           case 'PUT':
-            response = await http
-                .put(uri, headers: _headers, body: jsonEncode(body ?? {}))
-                .timeout(perAttemptTimeout);
+            response =
+                await (_clientForTesting?.put(
+                          uri,
+                          headers: _headers,
+                          body: jsonEncode(body ?? {}),
+                        ) ??
+                        http.put(
+                          uri,
+                          headers: _headers,
+                          body: jsonEncode(body ?? {}),
+                        ))
+                    .timeout(perAttemptTimeout);
             break;
           case 'DELETE':
-            response = await http
-                .delete(uri, headers: _headers)
-                .timeout(perAttemptTimeout);
+            response =
+                await (_clientForTesting?.delete(uri, headers: _headers) ??
+                        http.delete(uri, headers: _headers))
+                    .timeout(perAttemptTimeout);
             break;
           default:
-            response = await http
-                .get(uri, headers: _headers)
-                .timeout(perAttemptTimeout);
+            response =
+                await (_clientForTesting?.get(uri, headers: _headers) ??
+                        http.get(uri, headers: _headers))
+                    .timeout(perAttemptTimeout);
         }
 
         ApiConfig.markResolved(candidateBase);
         debugPrint(
-            '[API] $method $uri -> ${response.statusCode} (${sw.elapsedMilliseconds}ms)');
+          '[API] $method $uri -> ${response.statusCode} (${sw.elapsedMilliseconds}ms)',
+        );
         return _processResponse(response);
       } on ApiException {
         rethrow;
       } catch (e) {
         debugPrint(
-            '[API] $method $uri GAGAL (${sw.elapsedMilliseconds}ms): $e');
+          '[API] $method $uri GAGAL (${sw.elapsedMilliseconds}ms): $e',
+        );
         lastError = e;
       }
     }
@@ -186,8 +227,8 @@ class ApiService {
 
     final message =
         (body is Map && (body['error'] != null || body['message'] != null))
-            ? (body['error'] ?? body['message'])
-            : 'Terjadi kesalahan (Kode: ${response.statusCode})';
+        ? (body['error'] ?? body['message'])
+        : 'Terjadi kesalahan (Kode: ${response.statusCode})';
     throw ApiException(message.toString(), response.statusCode);
   }
 
