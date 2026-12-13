@@ -10,6 +10,9 @@ import 'package:unand_space/presentation/widgets/community/community_text_field.
 import 'package:unand_space/presentation/widgets/community/feedback_dialog.dart';
 import 'package:unand_space/presentation/widgets/community/revoke_moderator_dialog.dart';
 
+String _initial(String name) =>
+    name.trim().isEmpty ? '?' : name.trim().substring(0, 1).toUpperCase();
+
 /// Dibuka dari menu titik tiga "Kelola Moderator" (hanya pembuat).
 class ManageModeratorsScreen extends StatelessWidget {
   const ManageModeratorsScreen({super.key, required this.community});
@@ -44,9 +47,16 @@ class _ManageViewState extends State<_ManageView> {
     super.dispose();
   }
 
+  void _select(UserSuggestion user) {
+    context.read<ModeratorsProvider>().select(user);
+    _input.text = user.fullName;
+    _input.selection = TextSelection.collapsed(offset: user.fullName.length);
+    FocusScope.of(context).unfocus();
+  }
+
   Future<void> _appoint() async {
     final p = context.read<ModeratorsProvider>();
-    final ok = await p.appoint(_input.text);
+    final ok = await p.appoint();
     if (!mounted) return;
     if (ok) {
       _input.clear();
@@ -88,6 +98,12 @@ class _ManageViewState extends State<_ManageView> {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<ModeratorsProvider>();
+    final showBox =
+        p.selected == null &&
+        (p.isSearching ||
+            p.searchError != null ||
+            p.suggestions.isNotEmpty ||
+            p.showNoResult);
 
     return Scaffold(
       backgroundColor: context.adaptiveBackground,
@@ -110,17 +126,21 @@ class _ManageViewState extends State<_ManageView> {
                 CommunityTextField(
                   label: 'Tunjuk Moderator Baru',
                   controller: _input,
-                  onChanged: (_) => p.clearIdentifierError(),
+                  onChanged: p.onQueryChanged,
                   maxLength: 50,
-                  hint: 'Nama pengguna atau surel',
-                  helper: 'Moderator dapat menyematkan utas, membuat pengumuman, dan memproses laporan.',
+                  hint: 'Ketik nama pengguna, contoh: de',
+                  helper:
+                      'Moderator dapat menyematkan utas dan memproses laporan.',
                   errorText: p.identifierError,
                 ),
+                if (showBox) _SuggestionBox(onSelect: _select),
                 const SizedBox(height: AppSpacing.md),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: p.isBusy ? null : _appoint,
+                    onPressed: (p.isBusy || p.selected == null)
+                        ? null
+                        : _appoint,
                     style: FilledButton.styleFrom(
                       backgroundColor: context.adaptivePrimary,
                       padding: const EdgeInsets.symmetric(
@@ -181,6 +201,95 @@ class _ManageViewState extends State<_ManageView> {
   }
 }
 
+/// Kotak saran yang muncul tepat di bawah kolom pencarian.
+class _SuggestionBox extends StatelessWidget {
+  const _SuggestionBox({required this.onSelect});
+
+  final ValueChanged<UserSuggestion> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<ModeratorsProvider>();
+
+    Widget content;
+    if (p.isSearching) {
+      content = Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Text('Mencari pengguna...', style: AppTextStyles.helper(context)),
+          ],
+        ),
+      );
+    } else if (p.searchError != null) {
+      content = Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Text(p.searchError!, style: AppTextStyles.helper(context)),
+      );
+    } else if (p.suggestions.isEmpty) {
+      content = Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Text(
+          'Pengguna tidak ditemukan',
+          style: AppTextStyles.helper(context),
+        ),
+      );
+    } else {
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final u in p.suggestions)
+            InkWell(
+              onTap: () => onSelect(u),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.md,
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 16,
+                      backgroundColor: context.adaptiveSurfaceAlt,
+                      foregroundColor: context.adaptivePrimary,
+                      child: Text(_initial(u.fullName)),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        u.fullName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.fieldLabel,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: AppSpacing.sm),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: context.adaptiveSurface,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: Border.all(color: context.adaptiveBorder),
+      ),
+      child: content,
+    );
+  }
+}
+
 class _ModeratorTile extends StatelessWidget {
   const _ModeratorTile({required this.moderator, required this.onRevoke});
 
@@ -203,7 +312,7 @@ class _ModeratorTile extends StatelessWidget {
           CircleAvatar(
             backgroundColor: context.adaptiveSurfaceAlt,
             foregroundColor: context.adaptivePrimary,
-            child: Text(moderator.name.substring(0, 1).toUpperCase()),
+            child: Text(_initial(moderator.name)),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
