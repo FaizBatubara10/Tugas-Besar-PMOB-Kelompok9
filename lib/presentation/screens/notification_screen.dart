@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:provider/provider.dart';
 import 'package:unand_space/data/repositories/thread_repository.dart';
 import 'package:unand_space/models/community.dart';
@@ -16,7 +14,6 @@ import 'package:unand_space/presentation/viewmodels/notification_view_model.dart
 import 'package:unand_space/core/theme/app_theme.dart';
 import 'package:unand_space/core/utils/breakpoints.dart';
 import 'package:unand_space/presentation/widgets/app_bottom_nav.dart';
-import 'package:unand_space/notification_service.dart';
 
 import 'main_shell.dart';
 
@@ -284,7 +281,6 @@ class _NotificationBodyState extends State<_NotificationBody>
                 ),
               ),
             ),
-            const _FcmRegistrationCard(),
             Divider(height: 1, color: theme.dividerColor),
             Expanded(
               child: vm.isLoading && vm.items.isEmpty
@@ -1067,59 +1063,4 @@ Color _tint(BuildContext context, Color base, {bool bg = false}) {
   return bg
       ? base.withValues(alpha: 0.22)
       : Color.lerp(base, Colors.white, 0.45)!;
-}
-
-class _FcmRegistrationCard extends StatelessWidget {
-  const _FcmRegistrationCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      color: theme.colorScheme.surfaceContainerLow,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Status perangkat FCM', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 4),
-          ValueListenableBuilder<AuthorizationStatus?>(
-            valueListenable: NotificationService.authorizationStatus,
-            builder: (_, status, _) {
-              return Text('Izin notifikasi: ${status ?? "belum diketahui"}');
-            },
-          ),
-          const SizedBox(height: 8),
-          ValueListenableBuilder<String?>(
-            valueListenable: NotificationService.installationId,
-            builder: (context, id, _) {
-              if (id == null) {
-                return const Text('Mendaftarkan perangkat ke FCM...');
-              }
-              return Row(
-                children: [
-                  Expanded(child: SelectableText(id)),
-                  IconButton(
-                    tooltip: 'Salin Installation ID',
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: id));
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Installation ID berhasil disalin'),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.copy),
-                  ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
 }
