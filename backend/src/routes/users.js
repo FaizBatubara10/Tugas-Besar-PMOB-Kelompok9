@@ -3,7 +3,7 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const pool = require('../database/db');
 const { authenticate } = require('../middleware/auth');
-const { uploadSingle } = require('../middleware/upload');
+const { uploadSingle, storeFile } = require('../middleware/upload');
 const {
   normalizeUsername,
   validateUsername,
@@ -113,7 +113,7 @@ router.put('/me/avatar', uploadSingle, async (req, res, next) => {
       });
     }
 
-    const avatarUrl = `/uploads/${req.file.filename}`;
+    const avatarUrl = await storeFile(req.file);
     await pool.query('UPDATE users SET avatar_url = ? WHERE id = ?', [avatarUrl, req.user.id]);
 
     res.json({

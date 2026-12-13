@@ -1,32 +1,15 @@
 const multer = require('multer');
 const path = require('path');
-const { v4: uuidv4 } = require('uuid');
 const fs = require('fs');
+const { v4: uuidv4 } = require('uuid');
 
-// Ensure uploads directory exists
-const uploadDir = path.join(__dirname, '..', '..', 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
+// ─── Tempat penyimpanan ─────────────────────────────────────────────
+// Foto ditahan di memori dulu (bukan langsung ke disk), lalu dikirim oleh
+// storeFile() ke Vercel Blob (online) atau ke folder uploads/ (lokal).
+const storage = multer.memoryStorage();
 
-// ─── Storage ────────────────────────────────────────────────────────
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase();
-    cb(null, `${uuidv4()}${ext}`);
-  },
-});
-
-// ─── File filter – images only ──────────────────────────────────────
-const allowedMimeTypes = [
-  'image/jpeg',
-  'image/png',
-  'image/gif',
-  'image/webp',
-];
+// ─── File filter – hanya gambar ─────────────────────────────────────
+const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
 const fileFilter = (_req, file, cb) => {
   if (allowedMimeTypes.includes(file.mimetype)) {
@@ -36,21 +19,47 @@ const fileFilter = (_req, file, cb) => {
   }
 };
 
-// ─── Size limit ─────────────────────────────────────────────────────
-const maxSizeMB = parseInt(process.env.MAX_PHOTO_SIZE_MB, 10) || 3;
-const maxSizeBytes = maxSizeMB * 1024 * 1024;
+// ─── Batas ukuran ───────────────────────────────────────────────────
+// Vercel membatasi isi satu permintaan sekitar 4,5 MB. Dengan maksimal 3 foto
+// per utas, batas per foto di Vercel dibuat 1,4 MB agar totalnya tetap muat.
+const defaultMaxMB = process.env.VERCEL ? 1.4 : 3;
+const maxSizeMB = parseFloat(process.env.MAX_PHOTO_SIZE_MB) || defaultMaxMB;
+const maxSizeBytes = Math.floor(maxSizeMB * 1024 * 1024);
 
-// ─── Multer instances ───────────────────────────────────────────────
 const upload = multer({
   storage,
   fileFilter,
   limits: { fileSize: maxSizeBytes },
 });
 
-/** Accept up to 3 image files with field name 'photos' */
+/** Maksimal 3 gambar dengan nama field 'photos' */
 const uploadPhotos = upload.array('photos', 3);
 
-/** Accept a single image file with field name 'image' */
+/** Satu gambar dengan nama field 'image' */
 const uploadSingle = upload.single('image');
 
-module.exports = { uploadPhotos, uploadSingle };
+// ─── Simpan file, kembalikan alamatnya ──────────────────────────────
+// Online (Vercel Blob): mengembalikan alamat https:// penuh.
+// Lokal (tanpa token Blob): disimpan di backend/uploads, mengembalikan
+// alamat relatif "/uploads/nama.jpg" seperti sebelumnya.
+async function storeFile(file) {
+  const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+  const name = `${uuidv4()}${ext}`;
+
+  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) {
+    const { put } = await import('@vercel/blob');
+    const blob = await put(`uploads/${name}`, file.buffer, {
+      access: 'public',
+      contentType: file.mimetype,
+      addRandomSuffix: false,
+    });
+    return blob.url;
+  }
+
+  const uploadDir = path.join(__dirname, '..', '..', 'uploads');
+  fs.mkdirSync(uploadDir, { recursive: true });
+  fs.writeFileSync(path.join(uploadDir, name), file.buffer);
+  return `/uploads/${name}`;
+}
+
+module.exports = { uploadPhotos, uploadSingle, storeFile };

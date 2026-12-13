@@ -99,8 +99,11 @@ app.use((err, _req, res, _next) => {
 // ─── Start server ───────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
 // '0.0.0.0' = bisa diakses dari HP lewat WiFi, bukan hanya dari laptop
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`UnandSpace API running on port ${PORT}`);
-});
+// Di Vercel server dijalankan oleh Vercel sendiri, jadi tidak perlu listen.
+if (!process.env.VERCEL) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`UnandSpace API running on port ${PORT}`);
+  });
+}
 
 module.exports = app;

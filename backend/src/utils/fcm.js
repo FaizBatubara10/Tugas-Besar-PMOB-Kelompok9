@@ -1,17 +1,33 @@
-const { applicationDefault, getApps, initializeApp } = require('firebase-admin/app');
+const {
+  applicationDefault,
+  cert,
+  getApps,
+  initializeApp,
+} = require('firebase-admin/app');
 const { getMessaging } = require('firebase-admin/messaging');
 
+// Sumber kunci Firebase (urutan prioritas):
+// 1. FIREBASE_SERVICE_ACCOUNT_BASE64 : isi file JSON dalam base64 (untuk Vercel,
+//    karena di sana tidak ada file di disk).
+// 2. GOOGLE_APPLICATION_CREDENTIALS  : path ke file JSON (untuk laptop).
+function buildCredential() {
+  const b64 = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
+  if (b64) {
+    const json = Buffer.from(b64, 'base64').toString('utf8');
+    return cert(JSON.parse(json));
+  }
+  if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    return applicationDefault();
+  }
+  throw new Error(
+    'Kunci Firebase belum diisi (FIREBASE_SERVICE_ACCOUNT_BASE64 atau GOOGLE_APPLICATION_CREDENTIALS)',
+  );
+}
+
 function getMessagingClient() {
-  if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-    throw new Error(
-      'GOOGLE_APPLICATION_CREDENTIALS belum diisi untuk Firebase Admin',
-    );
-  }
-
   if (getApps().length === 0) {
-    initializeApp({ credential: applicationDefault() });
+    initializeApp({ credential: buildCredential() });
   }
-
   return getMessaging();
 }
 

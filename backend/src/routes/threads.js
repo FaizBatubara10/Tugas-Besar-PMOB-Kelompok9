@@ -2,7 +2,7 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../database/db');
 const { authenticate, optionalAuth } = require('../middleware/auth');
-const { uploadPhotos } = require('../middleware/upload');
+const { uploadPhotos, storeFile } = require('../middleware/upload');
 const { notifyOnce, actorNameOf } = require('../utils/notify');
 const { sendPushToUser } = require('../utils/fcm');
 
@@ -308,7 +308,7 @@ router.post('/', authenticate, uploadPhotos, async (req, res, next) => {
     // Save photos if any
     if (req.files && req.files.length > 0) {
       for (let i = 0; i < req.files.length; i++) {
-        const photoUrl = `/uploads/${req.files[i].filename}`;
+        const photoUrl = await storeFile(req.files[i]);
         await conn.query(
           'INSERT INTO thread_photos (id, thread_id, url, position) VALUES (?, ?, ?, ?)',
           [uuidv4(), threadId, photoUrl, i]
